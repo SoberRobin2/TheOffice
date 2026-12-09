@@ -1,0 +1,100 @@
+import { CozyIcon } from '../../../shared/icons/CozyIcon';
+import type { ResolvedColorScheme } from '../../../shared/theme/color-scheme.service';
+import type { TeamOverviewMetrics } from '../../boss-desk/boss-desk.service';
+
+interface TopCommandBarProps {
+  overview: TeamOverviewMetrics;
+  resolvedScheme: ResolvedColorScheme;
+  isFocused: boolean;
+  onToggleTheme: () => void;
+  onFocusOverview: () => void;
+  onFocusBossDesk: () => void;
+  onOpenHireModal: () => void;
+  onOpenBackupModal: () => void;
+}
+
+export function TopCommandBar({
+  overview,
+  resolvedScheme,
+  isFocused,
+  onToggleTheme,
+  onFocusOverview,
+  onFocusBossDesk,
+  onOpenHireModal,
+  onOpenBackupModal,
+}: TopCommandBarProps) {
+  const isDark = resolvedScheme === 'dark';
+
+  return (
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="cozy-panel pointer-events-auto flex items-center gap-2.5 px-3.5 py-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--color-accent)] text-[var(--color-accent-ink)]">
+            <CozyIcon name="briefcase" size={17} />
+          </span>
+          <div>
+            <h1 className="text-sm font-semibold leading-tight">TheOffice</h1>
+            <p className="text-[11px] text-[var(--color-ink-muted)]">
+              {overview.totalAgents}/6 agentes · {overview.working + overview.planning} activos
+            </p>
+          </div>
+        </div>
+
+        {overview.pendingApprovalsCount > 0 && (
+          <button
+            type="button"
+            onClick={onFocusBossDesk}
+            className="cozy-panel pointer-events-auto flex cursor-pointer items-center gap-2 border-[var(--color-amber)] px-3 py-2 text-xs font-semibold text-[var(--color-amber)]"
+          >
+            <CozyIcon name="shieldCheck" size={15} />
+            <span>{overview.pendingApprovalsCount} por aprobar</span>
+          </button>
+        )}
+      </div>
+
+      <div className="pointer-events-auto flex items-center gap-2">
+        {isFocused && (
+          <button
+            type="button"
+            onClick={onFocusOverview}
+            className="cozy-panel flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium hover:border-[var(--color-accent)]"
+          >
+            <CozyIcon name="grid" size={15} />
+            <span className="hidden sm:inline">Vista general</span>
+          </button>
+        )}
+
+        {overview.availableSlots > 0 && (
+          <button
+            type="button"
+            onClick={onOpenHireModal}
+            className="cozy-panel flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium hover:border-[var(--color-accent)]"
+          >
+            <CozyIcon name="userPlus" size={15} />
+            <span className="hidden sm:inline">Contratar</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={onOpenBackupModal}
+          aria-label="Abrir respaldo local JSON"
+          className="cozy-panel flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium hover:border-[var(--color-accent)]"
+        >
+          <CozyIcon name="download" size={15} />
+          <span className="hidden md:inline">Respaldo</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={isDark ? 'Cambiar a modo dia' : 'Cambiar a modo noche'}
+          className="cozy-panel flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium hover:border-[var(--color-accent)]"
+        >
+          <CozyIcon name={isDark ? 'sun' : 'moon'} size={15} />
+          <span className="hidden sm:inline">{isDark ? 'Dia' : 'Noche'}</span>
+        </button>
+      </div>
+    </header>
+  );
+}

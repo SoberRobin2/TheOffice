@@ -138,11 +138,70 @@ body,
 }
 
 .cozy-panel {
-  background-color: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  background-color: color-mix(in srgb, var(--color-surface) 90%, transparent);
   backdrop-filter: blur(14px);
   border: 1px solid var(--color-border);
   border-radius: 16px;
   box-shadow: 0 12px 32px -12px rgb(30 20 10 / 0.18);
+}
+
+/* Reglas nativas para <dialog> modal (prevencion de scroll subyacente y backdrop) */
+dialog.cozy-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  margin: auto;
+  max-height: min(88dvh, 680px);
+  width: min(92vw, 480px);
+  padding: 0;
+  color: var(--color-ink);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px -16px rgb(20 14 8 / 0.35);
+}
+
+dialog.cozy-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.cozy-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(20 22 32 / 0.45);
+  backdrop-filter: blur(4px);
+}
+
+/* Inputs Cozy con validacion diferida :user-invalid */
+.cozy-input {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface-elevated);
+  color: var(--color-ink);
+  padding: 0.55rem 0.75rem;
+  font-size: 0.875rem;
+  transition: border-color 140ms ease;
+}
+
+.cozy-input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+  outline-offset: 1px;
+  border-color: var(--color-accent);
+}
+
+.cozy-input:user-invalid {
+  border-color: var(--color-danger);
+}
+
+.cozy-field-error {
+  display: none;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--color-danger);
+}
+
+.cozy-input:user-invalid + .cozy-field-error {
+  display: block;
 }
 
 @media (prefers-reduced-motion: reduce) {

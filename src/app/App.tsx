@@ -1,83 +1,212 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAgentsStore } from '../modules/agents/agents.store';
+import { AgentInspectorDrawer } from '../modules/agents/components/AgentInspectorDrawer';
+import { HireAgentModal } from '../modules/agents/components/HireAgentModal';
+import { computeTeamOverview } from '../modules/boss-desk/boss-desk.service';
 import { useBossDeskStore } from '../modules/boss-desk/boss-desk.store';
+import { BossDeskDrawer } from '../modules/boss-desk/components/BossDeskDrawer';
+import { BackupModal } from '../modules/hud/components/BackupModal';
+import { QuickNavDock } from '../modules/hud/components/QuickNavDock';
+import { TopCommandBar } from '../modules/hud/components/TopCommandBar';
+import { MissionBoardDrawer } from '../modules/missions/components/MissionBoardDrawer';
 import { useMissionsStore } from '../modules/missions/missions.store';
 import { OfficeCanvas3D } from '../modules/office-scene/components/OfficeCanvas3D';
 import { useSceneStore } from '../modules/office-scene/scene.store';
-import { CozyIcon } from '../shared/icons/CozyIcon';
+import type { AgentRecord } from '../shared/storage/db';
 import { useColorScheme } from '../shared/theme/useColorScheme';
 import { WebGLErrorBoundary } from './WebGLErrorBoundary';
 
+function isTypingElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+}
+
 export function App() {
   const { resolved, toggle } = useColorScheme();
+
   const hydrateAgents = useAgentsStore((state) => state.hydrate);
   const hydrateMissions = useMissionsStore((state) => state.hydrate);
   const hydrateBossDesk = useBossDeskStore((state) => state.hydrate);
 
   const agents = useAgentsStore((state) => state.agents);
+  const missions = useMissionsStore((state) => state.missions);
+
   const activeTarget = useSceneStore((state) => state.activeTarget);
   const hoveredLabel = useSceneStore((state) => state.hoveredLabel);
   const focusOverview = useSceneStore((state) => state.focusOverview);
+  const focusBossDesk = useSceneStore((state) => state.focusBossDesk);
+  const focusMissionWall = useSceneStore((state) => state.focusMissionWall);
+  const focusCoffeeLounge = useSceneStore((state) => state.focusCoffeeLounge);
+  const focusAgent = useSceneStore((state) => state.focusAgent);
+  const openHireSlot = useSceneStore((state) => state.openHireSlot);
+
+  const [hireModalOpen, setHireModalOpen] = useState(false);
+  const [hirePreferredSlot, setHirePreferredSlot] = useState<number | undefined>(undefined);
+  const [editingAgent, setEditingAgent] = useState<AgentRecord | null>(null);
+  const [backupModalOpen, setBackupModalOpen] = useState(false);
+  const [missionPreselectedAgentId, setMissionPreselectedAgentId] = useState<string | null>(null);
 
   useEffect(() => {
     void Promise.all([hydrateAgents(), hydrateMissions(), hydrateBossDesk()]);
   }, [hydrateAgents, hydrateMissions, hydrateBossDesk]);
 
-  const isDark = resolved === 'dark';
+  // Abre el modal de contratacion cuando se hace clic en un puesto libre 3D
+  useEffect(() => {
+    if (activeTarget.type === 'hire_slot') {
+      setEditingAgent(null);
+      setHirePreferredSlot(activeTarget.slotIndex);
+      setHireModalOpen(true);
+    }
+  }, [activeTarget]);
+
+  // Atajos de teclado globales (H, M, C, 1-6, Esc)
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (hireModalOpen || backupModalOpen || isTypingElement(event.target)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+      const key = event.key.toLowerCase();
+      if (key === 'escape') {
+        focusOverview();
+      } else if (key === 'h') {
+        focusBossDesk();
+      } else if (key === 'm') {
+        setMissionPreselectedAgentId(null);
+        focusMissionWall();
+      } else if (key === 'c') {
+        focusCoffeeLounge();
+      } else if (key >= '1' && key <= '6') {
+        const slotIndex = Number(key) - 1;
+        const occupant = agents.find((agent) => agent.slotIndex === slotIndex);
+        if (occupant) {
+          focusAgent(occupant.id, slotIndex);
+        } else {
+          openHireSlot(slotIndex);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    agents,
+    hireModalOpen,
+    backupModalOpen,
+    focusOverview,
+    focusBossDesk,
+    focusMissionWall,
+    focusCoffeeLounge,
+    focusAgent,
+    openHireSlot,
+  ]);
+
+  const overview = useMemo(() => computeTeamOverview(agents, missions), [agents, missions]);
+
+  const inspectedAgent = useMemo(() => {
+    if (activeTarget.type !== 'agent') return null;
+    return agents.find((agent) => agent.id === activeTarget.agentId) ?? null;
+  }, [activeTarget, agents]);
+
+  const openFreshHireModal = (slotIndex?: number) => {
+    setEditingAgent(null);
+    setHirePreferredSlot(slotIndex);
+    setHireModalOpen(true);
+  };
+
+  const closeHireModal = () => {
+    setHireModalOpen(false);
+    setEditingAgent(null);
+    setHirePreferredSlot(undefined);
+    if (activeTarget.type === 'hire_slot') {
+      focusOverview();
+    }
+  };
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[var(--color-bg)] text-[var(--color-ink)]">
-      {/* Lienzo 3D Cozy Low-Poly a pantalla completa */}
       <WebGLErrorBoundary>
         <OfficeCanvas3D resolvedScheme={resolved} />
       </WebGLErrorBoundary>
 
-      {/* Barra superior minima del Incremento 3 (el HUD completo llega en Incremento 4) */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-center justify-between p-4">
-        <div className="cozy-panel pointer-events-auto flex items-center gap-3 px-3.5 py-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--color-accent)] text-[var(--color-accent-ink)]">
-            <CozyIcon name="briefcase" size={17} />
-          </span>
-          <div>
-            <h1 className="text-sm font-semibold leading-tight">TheOffice</h1>
-            <p className="text-xs text-[var(--color-ink-muted)]">
-              {agents.length}/6 agentes en oficina
-            </p>
-          </div>
-        </div>
+      <TopCommandBar
+        overview={overview}
+        resolvedScheme={resolved}
+        isFocused={activeTarget.type !== 'overview'}
+        onToggleTheme={toggle}
+        onFocusOverview={focusOverview}
+        onFocusBossDesk={focusBossDesk}
+        onOpenHireModal={() => openFreshHireModal()}
+        onOpenBackupModal={() => setBackupModalOpen(true)}
+      />
 
-        <div className="pointer-events-auto flex items-center gap-2">
-          {activeTarget.type !== 'overview' && (
-            <button
-              type="button"
-              onClick={focusOverview}
-              className="cozy-panel flex cursor-pointer items-center gap-2 px-3 py-2 text-xs font-medium transition-colors hover:border-[var(--color-accent)]"
-            >
-              <CozyIcon name="grid" size={16} />
-              <span>Vista general</span>
-            </button>
-          )}
+      {/* Drawers laterales no-modales: mantienen la escena 3D viva e interactiva */}
+      {activeTarget.type === 'boss_desk' && (
+        <BossDeskDrawer
+          onClose={focusOverview}
+          onOpenMissionBoard={() => {
+            setMissionPreselectedAgentId(null);
+            focusMissionWall();
+          }}
+          onOpenHireModal={() => openFreshHireModal()}
+        />
+      )}
 
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={isDark ? 'Cambiar a modo dia' : 'Cambiar a modo noche'}
-            className="cozy-panel flex cursor-pointer items-center gap-2 px-3 py-2 text-xs font-medium transition-colors hover:border-[var(--color-accent)]"
-          >
-            <CozyIcon name={isDark ? 'sun' : 'moon'} size={16} />
-            <span>{isDark ? 'Dia' : 'Noche'}</span>
-          </button>
-        </div>
-      </header>
+      {activeTarget.type === 'mission_wall' && (
+        <MissionBoardDrawer
+          preselectedAgentId={missionPreselectedAgentId}
+          onClose={focusOverview}
+          onFocusAgent={focusAgent}
+        />
+      )}
 
-      {/* Indicador discreto de objeto 3D bajo el cursor */}
+      {inspectedAgent && (
+        <AgentInspectorDrawer
+          agent={inspectedAgent}
+          onClose={focusOverview}
+          onEdit={(agent) => {
+            setEditingAgent(agent);
+            setHirePreferredSlot(agent.slotIndex);
+            setHireModalOpen(true);
+          }}
+          onAssignMission={(agentId) => {
+            setMissionPreselectedAgentId(agentId);
+            focusMissionWall();
+          }}
+        />
+      )}
+
+      {/* Indicador discreto de hover sobre objetos 3D */}
       {hoveredLabel && (
-        <div className="pointer-events-none fixed bottom-6 left-1/2 z-20 -translate-x-1/2">
+        <div className="pointer-events-none fixed bottom-20 left-1/2 z-20 -translate-x-1/2">
           <div className="cozy-panel px-4 py-1.5 text-xs font-medium text-[var(--color-ink)]">
             {hoveredLabel}
           </div>
         </div>
       )}
+
+      <QuickNavDock
+        agents={agents}
+        activeTarget={activeTarget}
+        onFocusBossDesk={focusBossDesk}
+        onFocusMissionWall={() => {
+          setMissionPreselectedAgentId(null);
+          focusMissionWall();
+        }}
+        onFocusCoffeeLounge={focusCoffeeLounge}
+        onFocusAgent={focusAgent}
+        onOpenHireSlot={openHireSlot}
+      />
+
+      <HireAgentModal
+        open={hireModalOpen}
+        preferredSlotIndex={hirePreferredSlot}
+        editingAgent={editingAgent}
+        onClose={closeHireModal}
+        onSaved={(saved) => focusAgent(saved.id, saved.slotIndex)}
+      />
+
+      <BackupModal open={backupModalOpen} onClose={() => setBackupModalOpen(false)} />
     </div>
   );
 }
