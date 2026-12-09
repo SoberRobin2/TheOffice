@@ -1,0 +1,175 @@
+import { create } from 'zustand';
+import type { AgentLogRecord, MissionRecord } from '../../shared/storage/db';
+import {
+  AGENT_PROTOCOL_VERSION,
+  type AgentProtocolEvent,
+} from '../agent-protocol/agent-event.types';
+import { agentEventBus } from '../agent-protocol/event-bus.service';
+import { localMissionRunner } from './local-runner.service';
+import {
+  listMissions,
+  listRecentAgentLogs,
+  saveAgentLog,
+  saveMission,
+} from './missions.repository';
+import {
+  createMissionEntity,
+  resetMissionForRetry,
+  resolveMissionApproval,
+} from './missions.service';
+import type { CreateMissionInput } from './missions.types';
+
+const MAX_IN_MEMORY_LOGS = 250;
+
+interface MissionsStoreState {
+  missions: MissionRecord[];
+  logs: AgentLogRecord[];
+  hydrated: boolean;
+  hydrate: () => Promise<void>;
+  createAndLaunchMission: (input: CreateMissionInput) => Promise<MissionRecord>;
+  approveMission: (missionId: string, feedback?: string) => Promise<MissionRecord>;
+  rejectMission: (missionId: string, feedback?: string) => Promise<MissionRecord>;
+  retryMission: (missionId: string) => Promise<MissionRecord>;
+  handleProtocolEvent: (event: AgentProtocolEvent) => Promise<void>;
+}
+
+export const useMissionsStore = create<MissionsStoreState>((set, get) => ({
+  missions: [],
+  logs: [],
+  hydrated: false,
+
+  hydrate: async () => {
+    const [missions, logs] = await Promise.all([listMissions(), listRecentAgentLogs()]);
+    set({ missions, logs, hydrated: true });
+  },
+
+  createAndLaunchMission: async (input) => {
+    const mission = createMissionEntity(input);
+    await saveMission(mission);
+    set({ missions: [mission, ...get().missions] });
+
+    localMissionRunner.start(mission, {
+      onMissionUpdated: async (updated) => {
+        await saveMission(updated);
+        set({
+          missions: get().missions.map((item) => (item.id === updated.id ? updated : item)),
+        });
+      },
+    });
+
+    return mission;
+  },
+
+  approveMission: async (missionId, feedback) => {
+    const existing = get().missions.find((item) => item.id === missionId);
+    if (!existing) {
+      throw new Error(`No se encontro la mision "${missionId}".`);
+    }
+
+    const approved = resolveMissionApproval(existing, 'approved', feedback ?? null);
+    await saveMission(approved);
+    set({
+      missions: get().missions.map((item) => (item.id === missionId ? approved : item)),
+    });
+
+    agentEventBus.publish({
+      protocolVersion: AGENT_PROTOCOL_VERSION,
+      eventId: crypto.randomUUID(),
+      agentId: approved.assignedAgentId,
+      timestamp: approved.updatedAt,
+      source: 'local',
+      type: 'mission.approval_resolved',
+      missionId: approved.id,
+      decision: 'approved',
+      feedback,
+    });
+
+    localMissionRunner.finishAndReturnToCoffee(approved, 'waiting_approval');
+    return approved;
+  },
+
+  rejectMission: async (missionId, feedback) => {
+    const existing = get().missions.find((item) => item.id === missionId);
+    if (!existing) {
+      throw new Error(`No se encontro la mision "${missionId}".`);
+    }
+
+    localMissionRunner.cancel(missionId);
+    const rejected = resolveMissionApproval(existing, 'rejected', feedback ?? null);
+    await saveMission(rejected);
+    set({
+      missions: get().missions.map((item) => (item.id === missionId ? rejected : item)),
+    });
+
+    agentEventBus.publish({
+      protocolVersion: AGENT_PROTOCOL_VERSION,
+      eventId: crypto.randomUUID(),
+      agentId: rejected.assignedAgentId,
+      timestamp: rejected.updatedAt,
+      source: 'local',
+      type: 'agent.status_changed',
+      previousStatus: 'waiting_approval',
+      nextStatus: 'error',
+      missionId: rejected.id,
+    });
+
+    agentEventBus.publish({
+      protocolVersion: AGENT_PROTOCOL_VERSION,
+      eventId: crypto.randomUUID(),
+      agentId: rejected.assignedAgentId,
+      timestamp: rejected.updatedAt,
+      source: 'local',
+      type: 'agent.log_appended',
+      missionId: rejected.id,
+      level: 'error',
+      message: `El Jefe solicito ajustes: ${rejected.approvalFeedback ?? 'Revisar entrega.'}`,
+    });
+
+    return rejected;
+  },
+
+  retryMission: async (missionId) => {
+    const existing = get().missions.find((item) => item.id === missionId);
+    if (!existing) {
+      throw new Error(`No se encontro la mision "${missionId}".`);
+    }
+
+    const restarted = resetMissionForRetry(existing);
+    await saveMission(restarted);
+    set({
+      missions: get().missions.map((item) => (item.id === missionId ? restarted : item)),
+    });
+
+    localMissionRunner.start(restarted, {
+      onMissionUpdated: async (updated) => {
+        await saveMission(updated);
+        set({
+          missions: get().missions.map((item) => (item.id === updated.id ? updated : item)),
+        });
+      },
+    });
+
+    return restarted;
+  },
+
+  handleProtocolEvent: async (event) => {
+    if (event.type !== 'agent.log_appended') return;
+
+    const record: AgentLogRecord = {
+      id: event.eventId,
+      agentId: event.agentId,
+      missionId: event.missionId,
+      level: event.level,
+      message: event.message,
+      timestamp: event.timestamp,
+    };
+
+    const nextLogs = [record, ...get().logs].slice(0, MAX_IN_MEMORY_LOGS);
+    set({ logs: nextLogs });
+    await saveAgentLog(record);
+  },
+}));
+
+agentEventBus.subscribe((event) => {
+  void useMissionsStore.getState().handleProtocolEvent(event);
+});
