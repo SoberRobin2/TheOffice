@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var savedScheme = localStorage.getItem('theoffice-color-scheme');
+        if (savedScheme === 'light' || savedScheme === 'dark') {
+          var schemeMeta = document.querySelector('meta[name="color-scheme"]');
+          if (schemeMeta) schemeMeta.setAttribute('content', savedScheme);
+        }
+      } catch (e) {
+        // Permite continuar si el almacenamiento del navegador esta restringido
+      }
+    </script>
+    <meta name="theme-color" content="#F5EFE6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1F2437" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>TheOffice — Oficina Virtual 3D</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

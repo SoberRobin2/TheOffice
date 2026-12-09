@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+/*
+ * Sistema de Design Tokens Cozy Low-Poly para TheOffice.
+ * Sigue la guia moderna de color-scheme: base siempre `light dark` y
+ * sincronizacion del override desde <meta name="color-scheme">.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Paleta cruda Dia (Cozy madera miel, crema y salvia) */
+  --cozy-bg-light: #f5efe6;
+  --cozy-surface-light: #fffbf5;
+  --cozy-surface-elevated-light: #ffffff;
+  --cozy-surface-muted-light: #ede3d5;
+  --cozy-border-light: #dfd0bc;
+  --cozy-ink-light: #2e241c;
+  --cozy-ink-muted-light: #6b5b4e;
+  --cozy-accent-light: #d97757;
+  --cozy-accent-ink-light: #fffaf5;
+  --cozy-sage-light: #5f8259;
+  --cozy-amber-light: #c97f1d;
+  --cozy-danger-light: #c44b3f;
+  --cozy-sky-light: #497aa3;
+  --cozy-scroll-track-light: #ece2d4;
+  --cozy-scroll-thumb-light: #bfa98e;
+
+  /* Paleta cruda Noche (Estudio calido indigo + lampara ambar) */
+  --cozy-bg-dark: #1a1f2e;
+  --cozy-surface-dark: #23293d;
+  --cozy-surface-elevated-dark: #2c344d;
+  --cozy-surface-muted-dark: #1e2436;
+  --cozy-border-dark: #3b4564;
+  --cozy-ink-dark: #f4ede2;
+  --cozy-ink-muted-dark: #b3aa9c;
+  --cozy-accent-dark: #eb8b6b;
+  --cozy-accent-ink-dark: #1b1410;
+  --cozy-sage-dark: #8cb385;
+  --cozy-amber-dark: #ffb463;
+  --cozy-danger-dark: #f07b6e;
+  --cozy-sky-dark: #8bb8e8;
+  --cozy-scroll-track-dark: #1f2537;
+  --cozy-scroll-thumb-dark: #4f5b7d;
+
+  /* Fallback para navegadores sin light-dark() */
+  --color-bg: var(--cozy-bg-light);
+  --color-surface: var(--cozy-surface-light);
+  --color-surface-elevated: var(--cozy-surface-elevated-light);
+  --color-surface-muted: var(--cozy-surface-muted-light);
+  --color-border: var(--cozy-border-light);
+  --color-ink: var(--cozy-ink-light);
+  --color-ink-muted: var(--cozy-ink-muted-light);
+  --color-accent: var(--cozy-accent-light);
+  --color-accent-ink: var(--cozy-accent-ink-light);
+  --color-sage: var(--cozy-sage-light);
+  --color-amber: var(--cozy-amber-light);
+  --color-danger: var(--cozy-danger-light);
+  --color-sky: var(--cozy-sky-light);
+  --color-scroll-track: var(--cozy-scroll-track-light);
+  --color-scroll-thumb: var(--cozy-scroll-thumb-light);
+
+  @media (prefers-color-scheme: dark) {
+    --color-bg: var(--cozy-bg-dark);
+    --color-surface: var(--cozy-surface-dark);
+    --color-surface-elevated: var(--cozy-surface-elevated-dark);
+    --color-surface-muted: var(--cozy-surface-muted-dark);
+    --color-border: var(--cozy-border-dark);
+    --color-ink: var(--cozy-ink-dark);
+    --color-ink-muted: var(--cozy-ink-muted-dark);
+    --color-accent: var(--cozy-accent-dark);
+    --color-accent-ink: var(--cozy-accent-ink-dark);
+    --color-sage: var(--cozy-sage-dark);
+    --color-amber: var(--cozy-amber-dark);
+    --color-danger: var(--cozy-danger-dark);
+    --color-sky: var(--cozy-sky-dark);
+    --color-scroll-track: var(--cozy-scroll-track-dark);
+    --color-scroll-thumb: var(--cozy-scroll-thumb-dark);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --color-bg: light-dark(var(--cozy-bg-light), var(--cozy-bg-dark));
+    --color-surface: light-dark(var(--cozy-surface-light), var(--cozy-surface-dark));
+    --color-surface-elevated: light-dark(
+      var(--cozy-surface-elevated-light),
+      var(--cozy-surface-elevated-dark)
+    );
+    --color-surface-muted: light-dark(
+      var(--cozy-surface-muted-light),
+      var(--cozy-surface-muted-dark)
+    );
+    --color-border: light-dark(var(--cozy-border-light), var(--cozy-border-dark));
+    --color-ink: light-dark(var(--cozy-ink-light), var(--cozy-ink-dark));
+    --color-ink-muted: light-dark(var(--cozy-ink-muted-light), var(--cozy-ink-muted-dark));
+    --color-accent: light-dark(var(--cozy-accent-light), var(--cozy-accent-dark));
+    --color-accent-ink: light-dark(var(--cozy-accent-ink-light), var(--cozy-accent-ink-dark));
+    --color-sage: light-dark(var(--cozy-sage-light), var(--cozy-sage-dark));
+    --color-amber: light-dark(var(--cozy-amber-light), var(--cozy-amber-dark));
+    --color-danger: light-dark(var(--cozy-danger-light), var(--cozy-danger-dark));
+    --color-sky: light-dark(var(--cozy-sky-light), var(--cozy-sky-dark));
+    --color-scroll-track: light-dark(
+      var(--cozy-scroll-track-light),
+      var(--cozy-scroll-track-dark)
+    );
+    --color-scroll-thumb: light-dark(
+      var(--cozy-scroll-thumb-light),
+      var(--cozy-scroll-thumb-dark)
+    );
+  }
+
+  /* Mapeo explicito del override de <meta name="color-scheme"> hacia CSS */
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  accent-color: var(--color-accent);
+  scrollbar-color: var(--color-scroll-thumb) var(--color-scroll-track);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+  font-family:
+    'Inter',
+    'Segoe UI',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.cozy-panel {
+  background-color: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow: 0 12px 32px -12px rgb(30 20 10 / 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
