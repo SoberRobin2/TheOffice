@@ -32,6 +32,9 @@ export function AgentInspectorDrawer({
   const approveMission = useMissionsStore((state) => state.approveMission);
   const rejectMission = useMissionsStore((state) => state.rejectMission);
   const retryMission = useMissionsStore((state) => state.retryMission);
+  const abortActiveMissionsForAgent = useMissionsStore(
+    (state) => state.abortActiveMissionsForAgent,
+  );
   const dismissAgent = useAgentsStore((state) => state.dismissAgent);
 
   const [rejectFeedback, setRejectFeedback] = useState('');
@@ -39,9 +42,16 @@ export function AgentInspectorDrawer({
 
   const activeMission = useMemo(
     () =>
-      missions.find((m) => m.id === agent.currentMissionId) ??
-      missions.find((m) => m.assignedAgentId === agent.id),
+      (agent.currentMissionId
+        ? missions.find((m) => m.id === agent.currentMissionId)
+        : undefined) ??
+      missions.find((m) => m.assignedAgentId === agent.id && m.status !== 'completed'),
     [missions, agent.currentMissionId, agent.id],
+  );
+
+  const lastCompletedMission = useMemo(
+    () => missions.find((m) => m.assignedAgentId === agent.id && m.status === 'completed'),
+    [missions, agent.id],
   );
 
   const agentLogs = useMemo(
@@ -52,7 +62,7 @@ export function AgentInspectorDrawer({
   const statusMeta = STATUS_META[agent.status];
 
   const handleDismiss = async () => {
-    await dismissAgent(agent.id);
+    await dismissAgent(agent.id, abortActiveMissionsForAgent);
     onClose();
   };
 
@@ -187,9 +197,17 @@ export function AgentInspectorDrawer({
               )}
             </div>
           ) : (
-            <p className="rounded-xl border border-dashed border-[var(--color-border)] p-3 text-xs text-[var(--color-ink-muted)]">
-              Sin mision activa. Puedes asignarle una desde aqui o desde la Pizarra.
-            </p>
+            <div className="space-y-2">
+              <p className="rounded-xl border border-dashed border-[var(--color-border)] p-3 text-xs text-[var(--color-ink-muted)]">
+                Sin mision activa. Puedes asignarle una desde aqui o desde la Pizarra.
+              </p>
+              {lastCompletedMission && (
+                <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3 py-2 text-xs">
+                  <span className="font-medium text-[var(--color-sage)]">Ultima entrega: </span>
+                  <span>{lastCompletedMission.title}</span>
+                </div>
+              )}
+            </div>
           )}
         </section>
 

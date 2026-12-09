@@ -57,10 +57,13 @@ export function MissionBoardDrawer({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (preselectedAgentId) {
+    if (preselectedAgentId && agents.some((agent) => agent.id === preselectedAgentId)) {
       setAssignedAgentId(preselectedAgentId);
-    } else if (!assignedAgentId && agents[0]) {
-      setAssignedAgentId(agents[0].id);
+      return;
+    }
+    const stillExists = agents.some((agent) => agent.id === assignedAgentId);
+    if (!stillExists) {
+      setAssignedAgentId(agents[0]?.id ?? '');
     }
   }, [preselectedAgentId, assignedAgentId, agents]);
 
@@ -155,15 +158,20 @@ export function MissionBoardDrawer({
             <select
               id="mission-agent"
               required
+              disabled={agents.length === 0}
               value={assignedAgentId}
               onChange={(event) => setAssignedAgentId(event.target.value)}
               className="cozy-input"
             >
-              {agents.map((agent) => (
-                <option key={agent.id} value={agent.id}>
-                  {agent.name} — {agent.role} (Escritorio {agent.slotIndex + 1})
-                </option>
-              ))}
+              {agents.length === 0 ? (
+                <option value="">Contrata al menos un agente primero</option>
+              ) : (
+                agents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name} — {agent.role} (Escritorio {agent.slotIndex + 1})
+                  </option>
+                ))
+              )}
             </select>
           </div>
 

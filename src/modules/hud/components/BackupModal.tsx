@@ -4,6 +4,7 @@ import { exportOfficeBackup, importOfficeBackup } from '../../../shared/storage/
 import { CozyModalDialog } from '../../../shared/ui/CozyModalDialog';
 import { useAgentsStore } from '../../agents/agents.store';
 import { useBossDeskStore } from '../../boss-desk/boss-desk.store';
+import { localMissionRunner } from '../../missions/local-runner.service';
 import { useMissionsStore } from '../../missions/missions.store';
 
 interface BackupModalProps {
@@ -50,8 +51,10 @@ export function BackupModal({ open, onClose }: BackupModalProps) {
     setFeedback(null);
     try {
       const rawText = await file.text();
+      localMissionRunner.cancelAll();
       const restored = await importOfficeBackup(rawText);
-      await Promise.all([reloadAgents(), hydrateMissions(), hydrateBossDesk()]);
+      await reloadAgents();
+      await Promise.all([hydrateMissions(), hydrateBossDesk()]);
       setFeedback({
         kind: 'ok',
         text: `Oficina restaurada (${restored.data.agents.length} agentes, ${restored.data.missions.length} misiones).`,

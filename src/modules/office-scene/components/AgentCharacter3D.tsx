@@ -8,10 +8,11 @@ import {
   getCoffeeLoungePositionForSlot,
   getMissionWallPositionForSlot,
   type Vec3Tuple,
-  type WaypointNodeId,
 } from '../../agents/navigation/office-waypoints';
 import {
+  findNearestWaypointId,
   findShortestWaypointPath,
+  lerpAngleShortest,
   resolveZoneWaypoint,
 } from '../../agents/navigation/pathfinder.service';
 import { useSceneStore } from '../scene.store';
@@ -51,30 +52,31 @@ export function AgentCharacter3D({ agent }: AgentCharacter3DProps) {
 
   const initialPos = getFinalRestingPosition(agent);
   const currentPosRef = useRef(new THREE.Vector3(initialPos[0], initialPos[1], initialPos[2]));
-  const currentWaypointRef = useRef<WaypointNodeId>(
-    resolveZoneWaypoint(agent.currentZone, agent.slotIndex),
-  );
   const routePointsRef = useRef<THREE.Vector3[]>([]);
   const isWalkingRef = useRef(false);
 
   useEffect(() => {
     const targetNode = resolveZoneWaypoint(agent.currentZone, agent.slotIndex);
     const finalVec = getFinalRestingPosition(agent);
+    const nearestStartNode = findNearestWaypointId([
+      currentPosRef.current.x,
+      0,
+      currentPosRef.current.z,
+    ]);
 
-    if (targetNode === currentWaypointRef.current) {
+    if (targetNode === nearestStartNode) {
       routePointsRef.current = [new THREE.Vector3(finalVec[0], finalVec[1], finalVec[2])];
       isWalkingRef.current = currentPosRef.current.distanceTo(routePointsRef.current[0]!) > 0.08;
       return;
     }
 
-    const pathNodes = findShortestWaypointPath(currentWaypointRef.current, targetNode);
-    const vectors = pathNodes
-      .slice(1)
-      .map((node) => new THREE.Vector3(node.position[0], node.position[1], node.position[2]));
+    const pathNodes = findShortestWaypointPath(nearestStartNode, targetNode);
+    const vectors = pathNodes.map(
+      (node) => new THREE.Vector3(node.position[0], node.position[1], node.position[2]),
+    );
     vectors.push(new THREE.Vector3(finalVec[0], finalVec[1], finalVec[2]));
 
     routePointsRef.current = vectors;
-    currentWaypointRef.current = targetNode;
     isWalkingRef.current = true;
   }, [agent.currentZone, agent.slotIndex]);
 
@@ -107,7 +109,7 @@ export function AgentCharacter3D({ agent }: AgentCharacter3DProps) {
         currentPosRef.current.x += dx * step;
         currentPosRef.current.z += dz * step;
         const targetAngle = Math.atan2(dx, dz);
-        rootRef.current.rotation.y = THREE.MathUtils.lerp(
+        rootRef.current.rotation.y = lerpAngleShortest(
           rootRef.current.rotation.y,
           targetAngle,
           1 - Math.exp(-9 * dt),
@@ -132,7 +134,7 @@ export function AgentCharacter3D({ agent }: AgentCharacter3DProps) {
       );
 
       const restRot = getRestingRotationY(agent);
-      rootRef.current.rotation.y = THREE.MathUtils.lerp(
+      rootRef.current.rotation.y = lerpAngleShortest(
         rootRef.current.rotation.y,
         restRot,
         1 - Math.exp(-6 * dt),

@@ -17,7 +17,10 @@ interface AgentsStoreState {
   reloadFromDb: () => Promise<void>;
   hireAgent: (input: HireAgentInput) => Promise<AgentRecord>;
   updateAgent: (agentId: string, patch: UpdateAgentInput) => Promise<AgentRecord>;
-  dismissAgent: (agentId: string) => Promise<void>;
+  dismissAgent: (
+    agentId: string,
+    onBeforeRemove?: (agentId: string) => Promise<void>,
+  ) => Promise<void>;
   handleProtocolEvent: (event: AgentProtocolEvent) => Promise<void>;
 }
 
@@ -56,7 +59,10 @@ export const useAgentsStore = create<AgentsStoreState>((set, get) => ({
     return updated;
   },
 
-  dismissAgent: async (agentId) => {
+  dismissAgent: async (agentId, onBeforeRemove) => {
+    if (onBeforeRemove) {
+      await onBeforeRemove(agentId);
+    }
     await removeAgent(agentId);
     set({
       agents: get().agents.filter((item) => item.id !== agentId),

@@ -35,8 +35,10 @@ export interface LocalRunnerHooks {
  */
 export class LocalMissionRunner {
   private readonly activeTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly agentCooldownTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly missionAgentMap = new Map<string, string>();
   private readonly bus: AgentEventBus;
-  private readonly timings: LocalRunnerTimings;
+  private timings: LocalRunnerTimings;
 
   constructor(
     bus: AgentEventBus = agentEventBus,
@@ -44,6 +46,10 @@ export class LocalMissionRunner {
   ) {
     this.bus = bus;
     this.timings = timings;
+  }
+
+  configureTimings(nextTimings: LocalRunnerTimings): void {
+    this.timings = nextTimings;
   }
 
   private emitStatus(
@@ -96,8 +102,22 @@ export class LocalMissionRunner {
     });
   }
 
-  private schedule(missionId: string, delayMs: number, task: () => void): void {
+  private clearAgentCooldown(agentId: string): void {
+    const timer = this.agentCooldownTimers.get(agentId);
+    if (timer) {
+      clearTimeout(timer);
+      this.agentCooldownTimers.delete(agentId);
+    }
+  }
+
+  private schedule(
+    missionId: string,
+    agentId: string,
+    delayMs: number,
+    task: () => void,
+  ): void {
     this.cancel(missionId);
+    this.missionAgentMap.set(missionId, agentId);
     const handle = setTimeout(() => {
       this.activeTimers.delete(missionId);
       task();
@@ -105,7 +125,24 @@ export class LocalMissionRunner {
     this.activeTimers.set(missionId, handle);
   }
 
+  /**
+   * Inicia o reanuda una mision (soporta rehidratacion tras recargar la pagina en 'in_progress').
+   */
   start(initialMission: MissionRecord, hooks: LocalRunnerHooks): void {
+    // Evita que un cooldown previo a cafe pise la nueva mision de este mismo agente
+    this.clearAgentCooldown(initialMission.assignedAgentId);
+
+    if (initialMission.status === 'in_progress') {
+      this.emitStatus(
+        initialMission.assignedAgentId,
+        'working',
+        'working',
+        initialMission.id,
+      );
+      this.runNextStep(initialMission, hooks);
+      return;
+    }
+
     const planningMission =
       initialMission.status === 'planning'
         ? initialMission
@@ -120,63 +157,76 @@ export class LocalMissionRunner {
       `Revisando en pizarra la mision "${planningMission.title}".`,
     );
 
-    this.schedule(planningMission.id, this.timings.planningDelayMs, () => {
-      const executing = startMissionExecution(planningMission);
-      void hooks.onMissionUpdated(executing);
-      this.emitStatus(executing.assignedAgentId, 'planning', 'working', executing.id);
-      this.emitLog(
-        executing.assignedAgentId,
-        executing.id,
-        'progress',
-        `Iniciando ejecucion en escritorio (${executing.steps.length} pasos).`,
-      );
-      this.runNextStep(executing, hooks);
-    });
+    this.schedule(
+      planningMission.id,
+      planningMission.assignedAgentId,
+      this.timings.planningDelayMs,
+      () => {
+        const executing = startMissionExecution(planningMission);
+        void hooks.onMissionUpdated(executing);
+        this.emitStatus(executing.assignedAgentId, 'planning', 'working', executing.id);
+        this.emitLog(
+          executing.assignedAgentId,
+          executing.id,
+          'progress',
+          `Iniciando ejecucion en escritorio (${executing.steps.length} pasos).`,
+        );
+        this.runNextStep(executing, hooks);
+      },
+    );
   }
 
   private runNextStep(currentMission: MissionRecord, hooks: LocalRunnerHooks): void {
-    this.schedule(currentMission.id, this.timings.stepDurationMs, () => {
-      const { updated, completedStepLabel } = advanceMissionStep(currentMission);
-      void hooks.onMissionUpdated(updated);
+    this.schedule(
+      currentMission.id,
+      currentMission.assignedAgentId,
+      this.timings.stepDurationMs,
+      () => {
+        const { updated, completedStepLabel } = advanceMissionStep(currentMission);
+        void hooks.onMissionUpdated(updated);
 
-      this.emitLog(
-        updated.assignedAgentId,
-        updated.id,
-        'progress',
-        `Paso completado: ${completedStepLabel}.`,
-      );
-
-      if (updated.status === 'in_progress') {
-        this.runNextStep(updated, hooks);
-        return;
-      }
-
-      if (updated.status === 'waiting_approval') {
-        this.emitStatus(updated.assignedAgentId, 'working', 'waiting_approval', updated.id);
-        this.bus.publish({
-          protocolVersion: AGENT_PROTOCOL_VERSION,
-          eventId: crypto.randomUUID(),
-          agentId: updated.assignedAgentId,
-          timestamp: new Date().toISOString(),
-          source: 'local',
-          type: 'mission.approval_requested',
-          missionId: updated.id,
-          summary: updated.deliverableSummary,
-        });
         this.emitLog(
           updated.assignedAgentId,
           updated.id,
-          'approval',
-          `Entrega lista. Esperando visto bueno del Jefe para "${updated.title}".`,
+          'progress',
+          `Paso completado: ${completedStepLabel}.`,
         );
-        return;
-      }
 
-      this.finishAndReturnToCoffee(updated, 'working');
-    });
+        if (updated.status === 'in_progress') {
+          this.runNextStep(updated, hooks);
+          return;
+        }
+
+        if (updated.status === 'waiting_approval') {
+          this.emitStatus(updated.assignedAgentId, 'working', 'waiting_approval', updated.id);
+          this.bus.publish({
+            protocolVersion: AGENT_PROTOCOL_VERSION,
+            eventId: crypto.randomUUID(),
+            agentId: updated.assignedAgentId,
+            timestamp: new Date().toISOString(),
+            source: 'local',
+            type: 'mission.approval_requested',
+            missionId: updated.id,
+            summary: updated.deliverableSummary,
+          });
+          this.emitLog(
+            updated.assignedAgentId,
+            updated.id,
+            'approval',
+            `Entrega lista. Esperando visto bueno del Jefe para "${updated.title}".`,
+          );
+          return;
+        }
+
+        this.finishAndReturnToCoffee(updated, 'working');
+      },
+    );
   }
 
   finishAndReturnToCoffee(mission: MissionRecord, fromStatus: AgentStatus): void {
+    this.cancel(mission.id);
+    this.clearAgentCooldown(mission.assignedAgentId);
+
     this.emitStatus(mission.assignedAgentId, fromStatus, 'completed', mission.id);
     this.bus.publish({
       protocolVersion: AGENT_PROTOCOL_VERSION,
@@ -195,7 +245,8 @@ export class LocalMissionRunner {
       mission.deliverableSummary || `Mision "${mission.title}" entregada.`,
     );
 
-    this.schedule(mission.id, this.timings.completionCooldownMs, () => {
+    const cooldownHandle = setTimeout(() => {
+      this.agentCooldownTimers.delete(mission.assignedAgentId);
       this.emitStatus(mission.assignedAgentId, 'completed', 'idle', null);
       this.emitZone(mission.assignedAgentId, 'coffee_lounge');
       this.emitLog(
@@ -204,7 +255,9 @@ export class LocalMissionRunner {
         'info',
         'Entrega registrada en pizarra. Tomando una pausa en la zona de cafe.',
       );
-    });
+    }, this.timings.completionCooldownMs);
+
+    this.agentCooldownTimers.set(mission.assignedAgentId, cooldownHandle);
   }
 
   cancel(missionId: string): void {
@@ -213,13 +266,28 @@ export class LocalMissionRunner {
       clearTimeout(existing);
       this.activeTimers.delete(missionId);
     }
+    this.missionAgentMap.delete(missionId);
+  }
+
+  cancelForAgent(agentId: string): void {
+    this.clearAgentCooldown(agentId);
+    for (const [missionId, mappedAgentId] of this.missionAgentMap.entries()) {
+      if (mappedAgentId === agentId) {
+        this.cancel(missionId);
+      }
+    }
   }
 
   cancelAll(): void {
     for (const handle of this.activeTimers.values()) {
       clearTimeout(handle);
     }
+    for (const handle of this.agentCooldownTimers.values()) {
+      clearTimeout(handle);
+    }
     this.activeTimers.clear();
+    this.agentCooldownTimers.clear();
+    this.missionAgentMap.clear();
   }
 }
 

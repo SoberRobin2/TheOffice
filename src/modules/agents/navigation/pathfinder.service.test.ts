@@ -3,7 +3,9 @@ import { MAX_AGENTS } from '../agents.types';
 import { OFFICE_WAYPOINT_GRAPH, type WaypointNodeId } from './office-waypoints';
 import {
   computePathDistance,
+  findNearestWaypointId,
   findShortestWaypointPath,
+  lerpAngleShortest,
   resolveZoneWaypoint,
 } from './pathfinder.service';
 
@@ -19,7 +21,6 @@ describe('pathfinder.service', () => {
         expect(path[path.length - 1]?.id).toBe(deskNode);
         expect(computePathDistance(path)).toBeGreaterThan(0);
 
-        // Verifica que cada salto consecutivo exista realmente en el grafo
         for (let idx = 1; idx < path.length; idx++) {
           const prev = path[idx - 1]!;
           const curr = path[idx]!;
@@ -33,6 +34,21 @@ describe('pathfinder.service', () => {
     const path = findShortestWaypointPath('coffee_lounge', 'coffee_lounge');
     expect(path).toHaveLength(1);
     expect(computePathDistance(path)).toBe(0);
+  });
+
+  it('encuentra el waypoint real mas cercano durante cambios de estado a mitad de caminata', () => {
+    expect(findNearestWaypointId([0.1, 0, -1.15])).toBe('corridor_north');
+    expect(findNearestWaypointId([4.85, 0, -0.95])).toBe('coffee_lounge');
+    expect(findNearestWaypointId([-5.05, 0, -0.75])).toBe('mission_wall');
+  });
+
+  it('interpola angulos por el arco mas corto al cruzar la frontera -PI / +PI sin giro de 350 grados', () => {
+    const fromAngle = -3.09; // Casi -PI
+    const toAngle = 3.09; // Casi +PI (diferencia real ~0.103 rad cruzando PI)
+    const halfway = lerpAngleShortest(fromAngle, toAngle, 0.5);
+
+    // Si interpolara linealmente daria 0 (mirando al lado opuesto!). Con arco corto queda cerca de -PI/+PI:
+    expect(Math.abs(halfway)).toBeGreaterThan(3.0);
   });
 
   it('falla rapidamente si se solicita un escritorio fuera de rango o nodo inexistente', () => {

@@ -12,6 +12,7 @@ interface CozyModalDialogProps {
 /**
  * Dialogo modal nativo sobre <dialog> + showModal() + closedby="any"
  * con fallback de light-dismiss por coordenadas para Safari.
+ * Garantiza que onClose se dispare exactamente una vez por cierre.
  */
 export function CozyModalDialog({
   open,
@@ -21,15 +22,21 @@ export function CozyModalDialog({
   children,
 }: CozyModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const closingProgrammaticallyRef = useRef(false);
   const titleId = useId();
+
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (open && !dialog.open) {
+      closingProgrammaticallyRef.current = false;
       dialog.showModal();
     } else if (!open && dialog.open) {
+      closingProgrammaticallyRef.current = true;
       dialog.close();
     }
   }, [open]);
@@ -40,7 +47,11 @@ export function CozyModalDialog({
 
     const handleNativeClose = () => {
       dialog.returnValue = '';
-      onClose();
+      if (closingProgrammaticallyRef.current) {
+        closingProgrammaticallyRef.current = false;
+        return;
+      }
+      onCloseRef.current();
     };
 
     dialog.addEventListener('close', handleNativeClose);
@@ -82,7 +93,16 @@ export function CozyModalDialog({
       dialog.removeEventListener('pointerdown', handlePointerDown);
       dialog.removeEventListener('pointerup', handlePointerUp);
     };
-  }, [onClose]);
+  }, []);
+
+  const handleCloseButtonClick = () => {
+    const dialog = dialogRef.current;
+    if (dialog?.open) {
+      dialog.close();
+    } else {
+      onCloseRef.current();
+    }
+  };
 
   const closedByProps = { closedby: 'any' } as Record<string, string>;
 
@@ -104,7 +124,7 @@ export function CozyModalDialog({
         </div>
         <button
           type="button"
-          onClick={onClose}
+          onClick={handleCloseButtonClick}
           aria-label="Cerrar dialogo"
           className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-transparent text-[var(--color-ink-muted)] transition-colors hover:border-[var(--color-border)] hover:text-[var(--color-ink)]"
         >

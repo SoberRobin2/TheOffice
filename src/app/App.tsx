@@ -48,7 +48,11 @@ export function App() {
   const [missionPreselectedAgentId, setMissionPreselectedAgentId] = useState<string | null>(null);
 
   useEffect(() => {
-    void Promise.all([hydrateAgents(), hydrateMissions(), hydrateBossDesk()]);
+    const boot = async () => {
+      await hydrateAgents();
+      await Promise.all([hydrateMissions(), hydrateBossDesk()]);
+    };
+    void boot();
   }, [hydrateAgents, hydrateMissions, hydrateBossDesk]);
 
   // Abre el modal de contratacion cuando se hace clic en un puesto libre 3D

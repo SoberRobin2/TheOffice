@@ -24,6 +24,43 @@ export function resolveZoneWaypoint(zone: OfficeZone, slotIndex: number): Waypoi
   }
 }
 
+export function computeSegmentDistance(a: Vec3Tuple, b: Vec3Tuple): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const dz = b[2] - a[2];
+  return Math.hypot(dx, dy, dz);
+}
+
+/**
+ * Encuentra el nodo del grafo mas cercano a una posicion 3D arbitraria.
+ * Evita que un cambio de estado a mitad de caminata calcule rutas desde un nodo
+ * al que el agente todavia no habia llegado.
+ */
+export function findNearestWaypointId(position: Vec3Tuple): WaypointNodeId {
+  let bestId: WaypointNodeId = 'corridor_center';
+  let bestDistance = Number.POSITIVE_INFINITY;
+
+  for (const node of Object.values(OFFICE_WAYPOINT_GRAPH)) {
+    const dist = computeSegmentDistance(position, node.position);
+    if (dist < bestDistance) {
+      bestDistance = dist;
+      bestId = node.id;
+    }
+  }
+
+  return bestId;
+}
+
+/**
+ * Interpola dos angulos en radianes tomando siempre el arco mas corto (-PI..PI),
+ * evitando giros de 350 grados cuando el agente cruza el eje -PI / +PI.
+ */
+export function lerpAngleShortest(currentRad: number, targetRad: number, alpha: number): number {
+  const twoPi = Math.PI * 2;
+  const wrappedDelta = ((((targetRad - currentRad + Math.PI) % twoPi) + twoPi) % twoPi) - Math.PI;
+  return currentRad + wrappedDelta * Math.max(0, Math.min(1, alpha));
+}
+
 export function findShortestWaypointPath(
   fromId: WaypointNodeId,
   toId: WaypointNodeId,
@@ -74,13 +111,6 @@ export function findShortestWaypointPath(
   }
 
   return reversedIds.reverse().map((nodeId) => OFFICE_WAYPOINT_GRAPH[nodeId]);
-}
-
-export function computeSegmentDistance(a: Vec3Tuple, b: Vec3Tuple): number {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const dz = b[2] - a[2];
-  return Math.hypot(dx, dy, dz);
 }
 
 export function computePathDistance(nodes: readonly WaypointNode[]): number {
