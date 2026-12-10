@@ -1,29 +1,36 @@
 import { CozyIcon } from '../../../shared/icons/CozyIcon';
 import type { ResolvedColorScheme } from '../../../shared/theme/color-scheme.service';
 import type { TeamOverviewMetrics } from '../../boss-desk/boss-desk.service';
+import { OFFICE_BIOMES, type OfficeBiomeId } from '../../office-scene/biomes/biome.types';
 
 interface TopCommandBarProps {
   overview: TeamOverviewMetrics;
   resolvedScheme: ResolvedColorScheme;
+  activeBiome: OfficeBiomeId;
   isFocused: boolean;
   onToggleTheme: () => void;
   onFocusOverview: () => void;
   onFocusBossDesk: () => void;
   onOpenHireModal: () => void;
   onOpenBackupModal: () => void;
+  onOpenSettingsModal: () => void;
 }
 
 export function TopCommandBar({
   overview,
   resolvedScheme,
+  activeBiome,
   isFocused,
   onToggleTheme,
   onFocusOverview,
   onFocusBossDesk,
   onOpenHireModal,
   onOpenBackupModal,
+  onOpenSettingsModal,
 }: TopCommandBarProps) {
   const isDark = resolvedScheme === 'dark';
+  const biomeLabel =
+    OFFICE_BIOMES.find((item) => item.id === activeBiome)?.label ?? 'Jardin Boutique';
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 p-4">
@@ -35,7 +42,7 @@ export function TopCommandBar({
           <div>
             <h1 className="text-sm font-semibold leading-tight">TheOffice</h1>
             <p className="text-[11px] text-[var(--color-ink-muted)]">
-              {overview.totalAgents}/6 agentes · {overview.working + overview.planning} activos
+              {overview.totalAgents}/6 agentes · {biomeLabel}
             </p>
           </div>
         </div>
@@ -74,6 +81,16 @@ export function TopCommandBar({
             <span className="hidden sm:inline">Contratar</span>
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={onOpenSettingsModal}
+          aria-label="Abrir configuracion de escenario"
+          className="cozy-panel flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium hover:border-[var(--color-accent)]"
+        >
+          <CozyIcon name="settings" size={15} />
+          <span className="hidden md:inline">Escenario</span>
+        </button>
 
         <button
           type="button"

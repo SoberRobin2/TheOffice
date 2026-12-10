@@ -1,13 +1,15 @@
 import { ContactShadows } from '@react-three/drei';
 import type { ResolvedColorScheme } from '../../../shared/theme/color-scheme.service';
+import type { OfficeBiomeId } from '../biomes/biome.types';
 import { getCozyLightingPreset } from './day-night.service';
 
 interface CozyLightingRigProps {
   resolvedScheme: ResolvedColorScheme;
+  biome: OfficeBiomeId;
 }
 
-export function CozyLightingRig({ resolvedScheme }: CozyLightingRigProps) {
-  const preset = getCozyLightingPreset(resolvedScheme);
+export function CozyLightingRig({ resolvedScheme, biome }: CozyLightingRigProps) {
+  const preset = getCozyLightingPreset(resolvedScheme, undefined, biome);
 
   return (
     <>

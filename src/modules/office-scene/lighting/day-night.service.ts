@@ -1,4 +1,5 @@
 import type { ResolvedColorScheme } from '../../../shared/theme/color-scheme.service';
+import type { OfficeBiomeId } from '../biomes/biome.types';
 
 export type DayPeriod = 'morning' | 'afternoon' | 'night';
 
@@ -39,10 +40,6 @@ export function resolveDayPeriodFromHour(hour24: number): DayPeriod {
   return 'night';
 }
 
-/**
- * Calcula los angulos en radianes (sentido horario en eje Z negativo de Three.js)
- * para las tres manecillas del reloj analogico de pared.
- */
 export function computeAnalogClockAngles(date: Date): AnalogClockAngles {
   const seconds = date.getSeconds() + date.getMilliseconds() / 1000;
   const minutes = date.getMinutes() + seconds / 60;
@@ -56,10 +53,91 @@ export function computeAnalogClockAngles(date: Date): AnalogClockAngles {
   };
 }
 
+function getLeonidaKeysPreset(
+  scheme: ResolvedColorScheme,
+  hour24: number,
+): CozyLightingPreset {
+  if (scheme === 'dark') {
+    return {
+      period: 'night',
+      isNight: true,
+      backgroundHex: '#121B30',
+      fogNear: 30,
+      fogFar: 70,
+      ambientColor: '#7D96CE',
+      ambientIntensity: 0.46,
+      sunColor: '#A9C6F5',
+      sunIntensity: 0.55,
+      sunPosition: [-8, 11, -12],
+      warmLampIntensity: 2.4,
+      windowGlowHex: '#20365A',
+      grassColor: '#8B8170', // Arena coralina iluminada por la luna
+      hillColor: '#196678', // Bajos de arrecife turquesa nocturno
+      waterColor: '#0E3552', // Mar profundo nocturno
+      sunbeamColor: '#A4C2F8',
+      sunbeamOpacity: 0.05,
+      showFireflies: false,
+      showDayBirds: false,
+    };
+  }
+
+  const naturalPeriod = resolveDayPeriodFromHour(hour24);
+  if (naturalPeriod === 'afternoon') {
+    return {
+      period: 'afternoon',
+      isNight: false,
+      backgroundHex: '#F7C8A8', // Atardecer calido coral-dorado estilo Leonida / Vice
+      fogNear: 30,
+      fogFar: 72,
+      ambientColor: '#FFE5CC',
+      ambientIntensity: 0.78,
+      sunColor: '#FFBA7A',
+      sunIntensity: 1.54,
+      sunPosition: [10, 9, -12],
+      warmLampIntensity: 0.6,
+      windowGlowHex: '#FFD8B0',
+      grassColor: '#F3DFBC', // Arena dorada al atardecer
+      hillColor: '#29BFBF', // Bajos turquesa esmeralda
+      waterColor: '#13799B', // Oceano caribe
+      sunbeamColor: '#FFD69E',
+      sunbeamOpacity: 0.09,
+      showFireflies: false,
+      showDayBirds: true,
+    };
+  }
+
+  return {
+    period: 'morning',
+    isNight: false,
+    backgroundHex: '#C2ECF8',
+    fogNear: 32,
+    fogFar: 74,
+    ambientColor: '#FFF9EE',
+    ambientIntensity: 0.84,
+    sunColor: '#FFF5D6',
+    sunIntensity: 1.45,
+    sunPosition: [7, 12, -11],
+    warmLampIntensity: 0.25,
+    windowGlowHex: '#D8F5FF',
+    grassColor: '#F7EBD3', // Arena coralina blanca
+    hillColor: '#2ECECA', // Bajos cristalinos turquesa
+    waterColor: '#1588AE', // Mar abierto
+    sunbeamColor: '#FFF5D6',
+    sunbeamOpacity: 0.08,
+    showFireflies: false,
+    showDayBirds: true,
+  };
+}
+
 export function getCozyLightingPreset(
   scheme: ResolvedColorScheme,
   hour24: number = new Date().getHours(),
+  biome: OfficeBiomeId = 'garden',
 ): CozyLightingPreset {
+  if (biome === 'leonida_keys') {
+    return getLeonidaKeysPreset(scheme, hour24);
+  }
+
   if (scheme === 'dark') {
     return {
       period: 'night',

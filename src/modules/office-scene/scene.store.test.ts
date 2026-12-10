@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { BIOME_STORAGE_KEY, getStoredBiome } from './biomes/biome.types';
 import {
   OVERVIEW_CAMERA_POSE,
   getCameraPoseForTarget,
@@ -6,6 +7,10 @@ import {
 } from './scene.store';
 
 describe('scene.store', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
   it('calcula poses de camara validas para cada zona y escritorio', () => {
     expect(getCameraPoseForTarget({ type: 'overview' })).toEqual(OVERVIEW_CAMERA_POSE);
 
@@ -21,7 +26,6 @@ describe('scene.store', () => {
     const agentPose = getCameraPoseForTarget({ type: 'agent', agentId: 'a1', slotIndex: 3 });
     expect(agentPose.position[1]).toBeGreaterThan(3);
 
-    // Fallback seguro si un slot estuviera fuera de rango
     expect(
       getCameraPoseForTarget({ type: 'hire_slot', slotIndex: 99 }),
     ).toEqual(OVERVIEW_CAMERA_POSE);
@@ -37,5 +41,21 @@ describe('scene.store', () => {
 
     useSceneStore.getState().setHoveredLabel('Escritorio del Jefe');
     expect(useSceneStore.getState().hoveredLabel).toBe('Escritorio del Jefe');
+  });
+
+  it('permite alternar entre Jardin Boutique y Leonida Keys persistiendo en localStorage', () => {
+    expect(getStoredBiome()).toBe('garden');
+
+    useSceneStore.getState().setBiome('leonida_keys');
+    expect(useSceneStore.getState().activeBiome).toBe('leonida_keys');
+    expect(window.localStorage.getItem(BIOME_STORAGE_KEY)).toBe('leonida_keys');
+    expect(getStoredBiome()).toBe('leonida_keys');
+
+    // Fallback seguro a 'garden' ante valores corruptos
+    window.localStorage.setItem(BIOME_STORAGE_KEY, 'marte_invalido');
+    expect(getStoredBiome()).toBe('garden');
+
+    useSceneStore.getState().setBiome('garden');
+    expect(useSceneStore.getState().activeBiome).toBe('garden');
   });
 });

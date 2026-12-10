@@ -7,6 +7,7 @@ import { useBossDeskStore } from '../modules/boss-desk/boss-desk.store';
 import { BossDeskDrawer } from '../modules/boss-desk/components/BossDeskDrawer';
 import { BackupModal } from '../modules/hud/components/BackupModal';
 import { QuickNavDock } from '../modules/hud/components/QuickNavDock';
+import { SceneSettingsModal } from '../modules/hud/components/SceneSettingsModal';
 import { TopCommandBar } from '../modules/hud/components/TopCommandBar';
 import { MissionBoardDrawer } from '../modules/missions/components/MissionBoardDrawer';
 import { useMissionsStore } from '../modules/missions/missions.store';
@@ -23,7 +24,7 @@ function isTypingElement(target: EventTarget | null): boolean {
 }
 
 export function App() {
-  const { resolved, toggle } = useColorScheme();
+  const { preference, resolved, toggle, setPreference } = useColorScheme();
 
   const hydrateAgents = useAgentsStore((state) => state.hydrate);
   const hydrateMissions = useMissionsStore((state) => state.hydrate);
@@ -33,6 +34,8 @@ export function App() {
   const missions = useMissionsStore((state) => state.missions);
 
   const activeTarget = useSceneStore((state) => state.activeTarget);
+  const activeBiome = useSceneStore((state) => state.activeBiome);
+  const setBiome = useSceneStore((state) => state.setBiome);
   const hoveredLabel = useSceneStore((state) => state.hoveredLabel);
   const focusOverview = useSceneStore((state) => state.focusOverview);
   const focusBossDesk = useSceneStore((state) => state.focusBossDesk);
@@ -45,6 +48,7 @@ export function App() {
   const [hirePreferredSlot, setHirePreferredSlot] = useState<number | undefined>(undefined);
   const [editingAgent, setEditingAgent] = useState<AgentRecord | null>(null);
   const [backupModalOpen, setBackupModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [missionPreselectedAgentId, setMissionPreselectedAgentId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -67,7 +71,9 @@ export function App() {
   // Atajos de teclado globales (H, M, C, 1-6, Esc)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (hireModalOpen || backupModalOpen || isTypingElement(event.target)) return;
+      if (hireModalOpen || backupModalOpen || settingsModalOpen || isTypingElement(event.target)) {
+        return;
+      }
       if (event.ctrlKey || event.metaKey || event.altKey) return;
 
       const key = event.key.toLowerCase();
@@ -80,6 +86,8 @@ export function App() {
         focusMissionWall();
       } else if (key === 'c') {
         focusCoffeeLounge();
+      } else if (key === 's') {
+        setSettingsModalOpen(true);
       } else if (key >= '1' && key <= '6') {
         const slotIndex = Number(key) - 1;
         const occupant = agents.find((agent) => agent.slotIndex === slotIndex);
@@ -97,6 +105,7 @@ export function App() {
     agents,
     hireModalOpen,
     backupModalOpen,
+    settingsModalOpen,
     focusOverview,
     focusBossDesk,
     focusMissionWall,
@@ -136,12 +145,14 @@ export function App() {
       <TopCommandBar
         overview={overview}
         resolvedScheme={resolved}
+        activeBiome={activeBiome}
         isFocused={activeTarget.type !== 'overview'}
         onToggleTheme={toggle}
         onFocusOverview={focusOverview}
         onFocusBossDesk={focusBossDesk}
         onOpenHireModal={() => openFreshHireModal()}
         onOpenBackupModal={() => setBackupModalOpen(true)}
+        onOpenSettingsModal={() => setSettingsModalOpen(true)}
       />
 
       {/* Drawers laterales no-modales: mantienen la escena 3D viva e interactiva */}
@@ -211,6 +222,16 @@ export function App() {
       />
 
       <BackupModal open={backupModalOpen} onClose={() => setBackupModalOpen(false)} />
+
+      <SceneSettingsModal
+        open={settingsModalOpen}
+        activeBiome={activeBiome}
+        colorPreference={preference}
+        resolvedScheme={resolved}
+        onSelectBiome={setBiome}
+        onSelectColorPreference={setPreference}
+        onClose={() => setSettingsModalOpen(false)}
+      />
     </div>
   );
 }

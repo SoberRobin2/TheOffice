@@ -3,10 +3,12 @@ import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type * as THREE from 'three';
 import type { ResolvedColorScheme } from '../../../shared/theme/color-scheme.service';
+import type { OfficeBiomeId } from '../biomes/biome.types';
 import { getCozyLightingPreset } from '../lighting/day-night.service';
 
 interface BoutiqueOfficeRoomProps {
   resolvedScheme: ResolvedColorScheme;
+  biome?: OfficeBiomeId;
 }
 
 function CozyPlant({
@@ -99,8 +101,11 @@ function SeeThroughWindowFrame({
   );
 }
 
-export function BoutiqueOfficeRoom({ resolvedScheme }: BoutiqueOfficeRoomProps) {
-  const preset = getCozyLightingPreset(resolvedScheme);
+export function BoutiqueOfficeRoom({
+  resolvedScheme,
+  biome = 'garden',
+}: BoutiqueOfficeRoomProps) {
+  const preset = getCozyLightingPreset(resolvedScheme, undefined, biome);
   const wallColor = preset.isNight ? '#343B54' : '#F4ECE1';
   const trimColor = preset.isNight ? '#4A526E' : '#DFCBB2';
   const floorColor = preset.isNight ? '#5E4B3B' : '#CFA272';

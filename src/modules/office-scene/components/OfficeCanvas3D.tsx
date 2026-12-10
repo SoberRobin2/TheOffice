@@ -4,6 +4,8 @@ import type { ResolvedColorScheme } from '../../../shared/theme/color-scheme.ser
 import { useAgentsStore } from '../../agents/agents.store';
 import { DESK_BAY_LAYOUTS } from '../../agents/navigation/office-waypoints';
 import { useMissionsStore } from '../../missions/missions.store';
+import { LeonidaCauseway3D } from '../biomes/LeonidaCauseway3D';
+import { LeonidaKeysIsland3D } from '../biomes/LeonidaKeysIsland3D';
 import { CameraRig } from '../camera/CameraRig';
 import { SkyAtmosphere3D } from '../effects/SkyAtmosphere3D';
 import { CozyLightingRig } from '../lighting/CozyLightingRig';
@@ -27,9 +29,10 @@ export function OfficeCanvas3D({ resolvedScheme }: OfficeCanvas3DProps) {
 
   const agents = useAgentsStore((state) => state.agents);
   const missions = useMissionsStore((state) => state.missions);
+  const activeBiome = useSceneStore((state) => state.activeBiome);
   const focusOverview = useSceneStore((state) => state.focusOverview);
 
-  const preset = getCozyLightingPreset(resolvedScheme);
+  const preset = getCozyLightingPreset(resolvedScheme, undefined, activeBiome);
 
   const agentsBySlot = useMemo(() => {
     const map = new Map<number, (typeof agents)[number]>();
@@ -97,12 +100,19 @@ export function OfficeCanvas3D({ resolvedScheme }: OfficeCanvas3DProps) {
       }}
       className="h-full w-full"
     >
-      <CozyLightingRig resolvedScheme={resolvedScheme} />
+      <CozyLightingRig resolvedScheme={resolvedScheme} biome={activeBiome} />
       <CameraRig />
 
-      <SkyAtmosphere3D preset={preset} />
-      <ExteriorWorld3D preset={preset} />
-      <BoutiqueOfficeRoom resolvedScheme={resolvedScheme} />
+      <SkyAtmosphere3D preset={preset} biome={activeBiome} />
+      {activeBiome === 'leonida_keys' ? (
+        <>
+          <LeonidaKeysIsland3D preset={preset} />
+          <LeonidaCauseway3D preset={preset} />
+        </>
+      ) : (
+        <ExteriorWorld3D preset={preset} />
+      )}
+      <BoutiqueOfficeRoom resolvedScheme={resolvedScheme} biome={activeBiome} />
       <OfficeLifeProps3D preset={preset} />
       <BossDesk3D pendingApprovalsCount={pendingApprovalsCount} isNight={preset.isNight} />
       <MissionWall3D missions={missions} />

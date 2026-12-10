@@ -1,10 +1,12 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import type * as THREE from 'three';
+import type { OfficeBiomeId } from '../biomes/biome.types';
 import type { CozyLightingPreset } from '../lighting/day-night.service';
 
 interface SkyAtmosphere3DProps {
   preset: CozyLightingPreset;
+  biome: OfficeBiomeId;
 }
 
 interface CloudSpec {
@@ -24,10 +26,12 @@ const CLOUDS: readonly CloudSpec[] = [
   { baseX: 12, y: 7.8, z: -10.5, scale: 0.95, speed: 0.29 },
 ];
 
-export function SkyAtmosphere3D({ preset }: SkyAtmosphere3DProps) {
+export function SkyAtmosphere3D({ preset, biome }: SkyAtmosphere3DProps) {
   const cloudsGroupRef = useRef<THREE.Group | null>(null);
   const birdsGroupRef = useRef<THREE.Group | null>(null);
   const firefliesGroupRef = useRef<THREE.Group | null>(null);
+  const seaplaneRef = useRef<THREE.Group | null>(null);
+  const propRef = useRef<THREE.Mesh | null>(null);
 
   const stars = useMemo(
     () =>
@@ -94,9 +98,23 @@ export function SkyAtmosphere3D({ preset }: SkyAtmosphere3DProps) {
         fly.scale.setScalar(pulse);
       });
     }
+
+    if (seaplaneRef.current && biome === 'leonida_keys' && !preset.isNight) {
+      const span = 64;
+      const x = (((t * 2.1 + 12) % span) + span) % span - 32;
+      seaplaneRef.current.position.set(x, 8.8 + Math.sin(t * 1.1) * 0.16, -21.5);
+      if (propRef.current) {
+        propRef.current.rotation.x = t * 26;
+      }
+    }
   });
 
-  const cloudColor = preset.isNight ? '#34405E' : '#FFFDF8';
+  const cloudColor = preset.isNight
+    ? '#34405E'
+    : biome === 'leonida_keys' && preset.period === 'afternoon'
+      ? '#FFE8D8'
+      : '#FFFDF8';
+  const birdColor = biome === 'leonida_keys' ? '#F8FAFC' : '#4A5568';
 
   return (
     <group>
@@ -163,21 +181,55 @@ export function SkyAtmosphere3D({ preset }: SkyAtmosphere3DProps) {
         ))}
       </group>
 
-      {/* Aves estilizadas planeando de dia */}
+      {/* Aves / Gaviotas costeras planeando de dia */}
       {preset.showDayBirds && (
         <group ref={birdsGroupRef}>
           {[0, 1, 2].map((idx) => (
             <group key={idx}>
               <mesh position={[-0.12, 0, 0]}>
                 <boxGeometry args={[0.24, 0.03, 0.08]} />
-                <meshBasicMaterial color="#4A5568" />
+                <meshBasicMaterial color={birdColor} />
               </mesh>
               <mesh position={[0.12, 0, 0]}>
                 <boxGeometry args={[0.24, 0.03, 0.08]} />
-                <meshBasicMaterial color="#4A5568" />
+                <meshBasicMaterial color={birdColor} />
               </mesh>
             </group>
           ))}
+        </group>
+      )}
+
+      {/* Hidroavion (Seaplane) cruzando el horizonte de Leonida Keys de dia */}
+      {biome === 'leonida_keys' && !preset.isNight && (
+        <group ref={seaplaneRef} position={[-18, 8.8, -21.5]}>
+          <mesh>
+            <boxGeometry args={[1.15, 0.28, 0.26]} />
+            <meshStandardMaterial color="#FFF9F0" roughness={0.5} />
+          </mesh>
+          {/* Ala superior */}
+          <mesh position={[0.05, 0.2, 0]}>
+            <boxGeometry args={[0.36, 0.04, 1.75]} />
+            <meshStandardMaterial color="#E87358" roughness={0.6} />
+          </mesh>
+          {/* Cola */}
+          <mesh position={[-0.54, 0.18, 0]}>
+            <boxGeometry args={[0.22, 0.26, 0.05]} />
+            <meshStandardMaterial color="#E87358" roughness={0.6} />
+          </mesh>
+          {/* Flotadores (pontoons) */}
+          <mesh position={[0.05, -0.24, 0.22]}>
+            <boxGeometry args={[0.72, 0.09, 0.1]} />
+            <meshStandardMaterial color="#2CC5C5" />
+          </mesh>
+          <mesh position={[0.05, -0.24, -0.22]}>
+            <boxGeometry args={[0.72, 0.09, 0.1]} />
+            <meshStandardMaterial color="#2CC5C5" />
+          </mesh>
+          {/* Helice frontal */}
+          <mesh ref={propRef} position={[0.62, 0, 0]}>
+            <boxGeometry args={[0.03, 0.42, 0.06]} />
+            <meshBasicMaterial color="#334155" />
+          </mesh>
         </group>
       )}
 

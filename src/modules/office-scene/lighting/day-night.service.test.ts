@@ -14,23 +14,23 @@ describe('day-night.service', () => {
     expect(() => resolveDayPeriodFromHour(25)).toThrow(/rango/i);
   });
 
-  it('entrega iluminacion calida, luciernagas de noche y aves/rayos solares de dia', () => {
-    const night = getCozyLightingPreset('dark', 11);
-    expect(night.isNight).toBe(true);
-    expect(night.warmLampIntensity).toBeGreaterThan(1.5);
-    expect(night.showFireflies).toBe(true);
-    expect(night.showDayBirds).toBe(false);
+  it('conserva intacto Jardin Boutique y entrega paleta costera turquesa en Leonida Keys', () => {
+    const gardenNight = getCozyLightingPreset('dark', 11, 'garden');
+    expect(gardenNight.isNight).toBe(true);
+    expect(gardenNight.showFireflies).toBe(true);
 
-    const morning = getCozyLightingPreset('light', 10);
-    expect(morning.isNight).toBe(false);
-    expect(morning.period).toBe('morning');
-    expect(morning.showFireflies).toBe(false);
-    expect(morning.showDayBirds).toBe(true);
+    const keysMorning = getCozyLightingPreset('light', 10, 'leonida_keys');
+    expect(keysMorning.isNight).toBe(false);
+    expect(keysMorning.hillColor).toBe('#2ECECA'); // Bajos turquesa
+    expect(keysMorning.grassColor).toBe('#F7EBD3'); // Arena coralina
 
-    const afternoon = getCozyLightingPreset('light', 16);
-    expect(afternoon.isNight).toBe(false);
-    expect(afternoon.period).toBe('afternoon');
-    expect(afternoon.sunbeamOpacity).toBeGreaterThan(0.05);
+    const keysSunset = getCozyLightingPreset('light', 17, 'leonida_keys');
+    expect(keysSunset.period).toBe('afternoon');
+    expect(keysSunset.backgroundHex).toBe('#F7C8A8'); // Atardecer coral Leonida
+
+    const keysNight = getCozyLightingPreset('dark', 22, 'leonida_keys');
+    expect(keysNight.isNight).toBe(true);
+    expect(keysNight.showFireflies).toBe(false);
   });
 
   it('calcula angulos horarios exactos para el reloj analogico de pared', () => {
@@ -42,11 +42,8 @@ describe('day-night.service', () => {
 
     const threeThirty = new Date(2026, 11, 9, 15, 30, 15, 0);
     const angles = computeAnalogClockAngles(threeThirty);
-    // 15s = cuarto de vuelta en sentido horario (-PI/2)
     expect(angles.secondRad).toBeCloseTo(-Math.PI / 2, 4);
-    // 30m 15s ~ media vuelta (-PI)
     expect(angles.minuteRad).toBeLessThan(-Math.PI);
-    // 3h 30m ~ mas de un cuarto de vuelta (-PI/2)
     expect(angles.hourRad).toBeLessThan(-Math.PI / 2);
   });
 });

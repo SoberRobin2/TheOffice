@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 import { DESK_BAY_LAYOUTS, type Vec3Tuple } from '../agents/navigation/office-waypoints';
+import {
+  getStoredBiome,
+  saveStoredBiome,
+  type OfficeBiomeId,
+} from './biomes/biome.types';
 
 export type SceneFocusTarget =
   | { readonly type: 'overview' }
@@ -55,6 +60,7 @@ interface SceneStoreState {
   activeTarget: SceneFocusTarget;
   cameraTransitionId: number;
   hoveredLabel: string | null;
+  activeBiome: OfficeBiomeId;
   focusOverview: () => void;
   focusBossDesk: () => void;
   focusMissionWall: () => void;
@@ -62,12 +68,14 @@ interface SceneStoreState {
   focusAgent: (agentId: string, slotIndex: number) => void;
   openHireSlot: (slotIndex: number) => void;
   setHoveredLabel: (label: string | null) => void;
+  setBiome: (biome: OfficeBiomeId) => void;
 }
 
 export const useSceneStore = create<SceneStoreState>((set) => ({
   activeTarget: { type: 'overview' },
   cameraTransitionId: 0,
   hoveredLabel: null,
+  activeBiome: getStoredBiome(),
 
   focusOverview: () =>
     set((state) => ({
@@ -106,4 +114,9 @@ export const useSceneStore = create<SceneStoreState>((set) => ({
     })),
 
   setHoveredLabel: (label) => set({ hoveredLabel: label }),
+
+  setBiome: (biome) => {
+    saveStoredBiome(biome);
+    set({ activeBiome: biome });
+  },
 }));
