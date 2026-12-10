@@ -15,8 +15,8 @@ export interface CameraPose {
 }
 
 export const OVERVIEW_CAMERA_POSE: CameraPose = {
-  position: [11.5, 9.8, 12.2],
-  lookAt: [0, 0.7, 0.2],
+  position: [12.8, 10.2, 13.8],
+  lookAt: [0, 0.8, -0.4],
 };
 
 export function getCameraPoseForTarget(target: SceneFocusTarget): CameraPose {

@@ -42,6 +42,7 @@ function getRestingRotationY(agent: AgentRecord): number {
 
 export function AgentCharacter3D({ agent }: AgentCharacter3DProps) {
   const rootRef = useRef<THREE.Group | null>(null);
+  const headGroupRef = useRef<THREE.Group | null>(null);
   const leftArmRef = useRef<THREE.Mesh | null>(null);
   const rightArmRef = useRef<THREE.Mesh | null>(null);
   const haloRef = useRef<THREE.Mesh | null>(null);
@@ -152,6 +153,20 @@ export function AgentCharacter3D({ agent }: AgentCharacter3DProps) {
           rightArmRef.current.rotation.x = -Math.sin(t * 1.5) * 0.05;
         }
       }
+
+      // Micro-expresividad natural de mirada y cabeza segun actividad
+      if (headGroupRef.current) {
+        if (agent.status === 'working') {
+          headGroupRef.current.rotation.y = Math.sin(t * 1.8 + agent.slotIndex) * 0.08;
+          headGroupRef.current.rotation.x = 0.08 + Math.sin(t * 3.2) * 0.025;
+        } else if (agent.status === 'planning') {
+          headGroupRef.current.rotation.y = Math.sin(t * 1.3 + agent.slotIndex) * 0.24;
+          headGroupRef.current.rotation.x = -0.08;
+        } else {
+          headGroupRef.current.rotation.y = Math.sin(t * 0.85 + agent.slotIndex * 1.7) * 0.22;
+          headGroupRef.current.rotation.x = Math.sin(t * 1.1) * 0.03;
+        }
+      }
     }
 
     // 3. Halo visual silencioso para aprobacion, error o entrega
@@ -230,14 +245,16 @@ export function AgentCharacter3D({ agent }: AgentCharacter3DProps) {
         <meshStandardMaterial color={agent.accentColor} roughness={0.7} />
       </mesh>
 
-      {/* Cabeza redondeada y visor amigable */}
-      <mesh position={[0, 1.12, 0]} castShadow>
-        <sphereGeometry args={[0.21, 16, 16]} />
-        <meshStandardMaterial color="#F2D2B6" roughness={0.65} />
-      </mesh>
-      <RoundedBox args={[0.26, 0.08, 0.08]} radius={0.03} smoothness={2} position={[0, 1.14, 0.17]}>
-        <meshStandardMaterial color="#2D3445" roughness={0.35} />
-      </RoundedBox>
+      {/* Cabeza redondeada y visor amigable con movimiento organico */}
+      <group ref={headGroupRef} position={[0, 1.12, 0]}>
+        <mesh castShadow>
+          <sphereGeometry args={[0.21, 16, 16]} />
+          <meshStandardMaterial color="#F2D2B6" roughness={0.65} />
+        </mesh>
+        <RoundedBox args={[0.26, 0.08, 0.08]} radius={0.03} smoothness={2} position={[0, 0.02, 0.17]}>
+          <meshStandardMaterial color="#2D3445" roughness={0.35} />
+        </RoundedBox>
+      </group>
 
       {/* Taza de cafe en la mano cuando descansa en la Zona de Cafe */}
       {agent.status === 'idle' && agent.currentZone === 'coffee_lounge' && (

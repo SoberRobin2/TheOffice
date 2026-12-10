@@ -5,6 +5,7 @@ import { useAgentsStore } from '../../agents/agents.store';
 import { DESK_BAY_LAYOUTS } from '../../agents/navigation/office-waypoints';
 import { useMissionsStore } from '../../missions/missions.store';
 import { CameraRig } from '../camera/CameraRig';
+import { SkyAtmosphere3D } from '../effects/SkyAtmosphere3D';
 import { CozyLightingRig } from '../lighting/CozyLightingRig';
 import { getCozyLightingPreset } from '../lighting/day-night.service';
 import { OVERVIEW_CAMERA_POSE, useSceneStore } from '../scene.store';
@@ -13,7 +14,9 @@ import { AgentDeskBay3D } from './AgentDeskBay3D';
 import { BossDesk3D } from './BossDesk3D';
 import { BoutiqueOfficeRoom } from './BoutiqueOfficeRoom';
 import { CoffeeLounge3D } from './CoffeeLounge3D';
+import { ExteriorWorld3D } from './ExteriorWorld3D';
 import { MissionWall3D } from './MissionWall3D';
+import { OfficeLifeProps3D } from './OfficeLifeProps3D';
 
 interface OfficeCanvas3DProps {
   resolvedScheme: ResolvedColorScheme;
@@ -97,7 +100,10 @@ export function OfficeCanvas3D({ resolvedScheme }: OfficeCanvas3DProps) {
       <CozyLightingRig resolvedScheme={resolvedScheme} />
       <CameraRig />
 
+      <SkyAtmosphere3D preset={preset} />
+      <ExteriorWorld3D preset={preset} />
       <BoutiqueOfficeRoom resolvedScheme={resolvedScheme} />
+      <OfficeLifeProps3D preset={preset} />
       <BossDesk3D pendingApprovalsCount={pendingApprovalsCount} isNight={preset.isNight} />
       <MissionWall3D missions={missions} />
       <CoffeeLounge3D idleAgentsCount={idleAgentsCount} />

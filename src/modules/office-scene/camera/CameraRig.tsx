@@ -63,10 +63,10 @@ export function CameraRig() {
       makeDefault
       enableDamping
       dampingFactor={0.07}
-      minDistance={5.5}
-      maxDistance={23}
-      minPolarAngle={Math.PI * 0.16}
-      maxPolarAngle={Math.PI * 0.44}
+      minDistance={5.2}
+      maxDistance={32}
+      minPolarAngle={Math.PI * 0.14}
+      maxPolarAngle={Math.PI * 0.46}
       onStart={() => {
         // Cede el control de inmediato si el Jefe orbita manualmente
         isAnimating.current = false;

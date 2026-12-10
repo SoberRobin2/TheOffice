@@ -12,11 +12,15 @@ export function CozyLightingRig({ resolvedScheme }: CozyLightingRigProps) {
   return (
     <>
       <color attach="background" args={[preset.backgroundHex]} />
-      <fog attach="fog" args={[preset.backgroundHex, 24, 42]} />
+      <fog attach="fog" args={[preset.backgroundHex, preset.fogNear, preset.fogFar]} />
 
       <ambientLight color={preset.ambientColor} intensity={preset.ambientIntensity} />
       <hemisphereLight
-        args={[preset.ambientColor, preset.isNight ? '#1b2030' : '#d6c1a5', preset.isNight ? 0.35 : 0.55]}
+        args={[
+          preset.ambientColor,
+          preset.isNight ? '#1b2030' : '#c8b89e',
+          preset.isNight ? 0.38 : 0.58,
+        ]}
       />
 
       <directionalLight
@@ -27,34 +31,43 @@ export function CozyLightingRig({ resolvedScheme }: CozyLightingRigProps) {
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
         shadow-camera-near={1}
-        shadow-camera-far={34}
-        shadow-camera-left={-10}
-        shadow-camera-right={10}
-        shadow-camera-top={10}
-        shadow-camera-bottom={-10}
+        shadow-camera-far={48}
+        shadow-camera-left={-15}
+        shadow-camera-right={15}
+        shadow-camera-top={15}
+        shadow-camera-bottom={-15}
         shadow-bias={-0.0005}
       />
 
-      {/* Luz calida interior de lampara en escritorio del Jefe y zona de cafe */}
+      {/* Luz calida interior de lamparas y farolas cercanas a la terraza */}
       <pointLight
         position={[0.8, 2.3, -3.2]}
         color="#FFB463"
         intensity={preset.warmLampIntensity}
-        distance={9}
+        distance={10}
         decay={2}
       />
       <pointLight
         position={[5.0, 2.2, -1.1]}
         color="#FFC580"
-        intensity={preset.warmLampIntensity * 0.75}
-        distance={8}
+        intensity={preset.warmLampIntensity * 0.8}
+        distance={9}
         decay={2}
       />
+      {preset.isNight && (
+        <pointLight
+          position={[0, 1.8, -6.5]}
+          color="#FFB86B"
+          intensity={1.35}
+          distance={12}
+          decay={2}
+        />
+      )}
 
       <ContactShadows
         position={[0, 0.01, 0]}
-        opacity={preset.isNight ? 0.45 : 0.32}
-        scale={18}
+        opacity={preset.isNight ? 0.42 : 0.3}
+        scale={20}
         blur={2.2}
         far={6}
       />
