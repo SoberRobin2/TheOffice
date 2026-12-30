@@ -9,6 +9,7 @@ interface QuoteComparisonCardProps {
   job: QuoteJobRecord;
   agents: readonly AgentRecord[];
   onFocusAgent: (agentId: string, slotIndex: number) => void;
+  onResumeHumanGate?: (missionId: string, decision: 'approved' | 'rejected') => void;
 }
 
 const SUBQUOTE_STATUS_META: Record<SubAgentQuoteStatus, { label: string; colorVar: string }> = {
@@ -28,7 +29,12 @@ function formatCurrency(value: number | null): string {
   }).format(value);
 }
 
-export function QuoteComparisonCard({ job, agents, onFocusAgent }: QuoteComparisonCardProps) {
+export function QuoteComparisonCard({
+  job,
+  agents,
+  onFocusAgent,
+  onResumeHumanGate,
+}: QuoteComparisonCardProps) {
   const [copied, setCopied] = useState(false);
 
   const bestAnnual = job.subQuotes.reduce<number | null>((min, sq) => {
@@ -122,6 +128,27 @@ export function QuoteComparisonCard({ job, agents, onFocusAgent }: QuoteComparis
                   <span className="text-[10px] text-[var(--color-ink-muted)]">
                     DM {sq.deductibleDamage} · RT {sq.deductibleTheft} · {sq.folio}
                   </span>
+                </div>
+              )}
+
+              {sq.status === 'waiting_approval' && onResumeHumanGate && (
+                <div className="mt-2 flex gap-1.5 border-t border-[var(--color-border)] pt-2">
+                  <button
+                    type="button"
+                    onClick={() => onResumeHumanGate(sq.missionId, 'approved')}
+                    className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-[var(--color-amber)] px-2 py-1.5 text-[11px] font-semibold text-[#1b1410]"
+                  >
+                    <CozyIcon name="check" size={13} />
+                    <span>Ya complete Login / CAPTCHA — Continuar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onResumeHumanGate(sq.missionId, 'rejected')}
+                    aria-label="Cancelar puerta de validacion"
+                    className="flex cursor-pointer items-center justify-center rounded-lg border border-[var(--color-danger)] px-2 py-1.5 text-[11px] font-medium text-[var(--color-danger)]"
+                  >
+                    <CozyIcon name="close" size={13} />
+                  </button>
                 </div>
               )}
 

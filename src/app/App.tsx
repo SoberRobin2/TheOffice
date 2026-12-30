@@ -5,6 +5,7 @@ import { HireAgentModal } from '../modules/agents/components/HireAgentModal';
 import { computeTeamOverview } from '../modules/boss-desk/boss-desk.service';
 import { useBossDeskStore } from '../modules/boss-desk/boss-desk.store';
 import { BossDeskDrawer } from '../modules/boss-desk/components/BossDeskDrawer';
+import { useBridgeStore } from '../modules/bridge/bridge.store';
 import { BackupModal } from '../modules/hud/components/BackupModal';
 import { QuickNavDock } from '../modules/hud/components/QuickNavDock';
 import { SceneSettingsModal } from '../modules/hud/components/SceneSettingsModal';
@@ -35,6 +36,10 @@ export function App() {
 
   const agents = useAgentsStore((state) => state.agents);
   const missions = useMissionsStore((state) => state.missions);
+  const bridgeStatus = useBridgeStore((state) => state.status);
+  const bridgeAxaMode = useBridgeStore((state) => state.axaMode);
+  const connectBridge = useBridgeStore((state) => state.connect);
+  const disconnectBridge = useBridgeStore((state) => state.disconnect);
 
   const activeTarget = useSceneStore((state) => state.activeTarget);
   const activeBiome = useSceneStore((state) => state.activeBiome);
@@ -61,7 +66,11 @@ export function App() {
       await Promise.all([hydrateMissions(), hydrateBossDesk(), hydrateQuotes()]);
     };
     void boot();
-  }, [hydrateAgents, hydrateMissions, hydrateBossDesk, hydrateQuotes]);
+    connectBridge();
+    return () => {
+      disconnectBridge();
+    };
+  }, [hydrateAgents, hydrateMissions, hydrateBossDesk, hydrateQuotes, connectBridge, disconnectBridge]);
 
   // Cierra el drawer de cotizaciones cuando el Jefe enfoca otra estacion o agente
   useEffect(() => {
@@ -161,8 +170,11 @@ export function App() {
         overview={overview}
         resolvedScheme={resolved}
         activeBiome={activeBiome}
+        bridgeStatus={bridgeStatus}
+        bridgeAxaMode={bridgeAxaMode}
         isFocused={activeTarget.type !== 'overview' || quoteDrawerOpen}
         onToggleTheme={toggle}
+        onReconnectBridge={connectBridge}
         onFocusOverview={() => {
           setQuoteDrawerOpen(false);
           focusOverview();

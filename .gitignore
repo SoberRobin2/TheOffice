@@ -24,3 +24,9 @@ coverage
 .DS_Store
 Thumbs.db
 *.log
+
+# TheOffice Bridge local sessions, private portal URLs & artifacts
+bridge/.profiles/
+bridge/artifacts/
+bridge/config/*.local.json
+bridge/.env.local

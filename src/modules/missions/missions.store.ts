@@ -35,6 +35,7 @@ interface MissionsStoreState {
   hydrated: boolean;
   hydrate: () => Promise<void>;
   createAndLaunchMission: (input: CreateMissionInput) => Promise<MissionRecord>;
+  registerExternalMission: (input: CreateMissionInput) => Promise<MissionRecord>;
   approveMission: (missionId: string, feedback?: string) => Promise<MissionRecord>;
   rejectMission: (missionId: string, feedback?: string) => Promise<MissionRecord>;
   retryMission: (missionId: string) => Promise<MissionRecord>;
@@ -112,6 +113,19 @@ export const useMissionsStore = create<MissionsStoreState>((set, get) => {
       });
 
       return mission;
+    },
+
+    registerExternalMission: async (input) => {
+      assertAgentCanAcceptMission(input.assignedAgentId.trim(), get().missions);
+
+      const created = createMissionEntity(input);
+      const planning: MissionRecord = {
+        ...created,
+        status: 'planning',
+      };
+      await saveMission(planning);
+      set({ missions: [planning, ...get().missions] });
+      return planning;
     },
 
     approveMission: async (missionId, feedback) => {

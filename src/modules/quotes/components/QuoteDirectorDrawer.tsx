@@ -26,6 +26,7 @@ export function QuoteDirectorDrawer({ onClose, onFocusAgent }: QuoteDirectorDraw
   const jobs = useQuotesStore((state) => state.jobs);
   const setupQuotingOfficeTeam = useQuotesStore((state) => state.setupQuotingOfficeTeam);
   const submitAndDelegateQuoteJob = useQuotesStore((state) => state.submitAndDelegateQuoteJob);
+  const resumeBridgeHumanGate = useQuotesStore((state) => state.resumeBridgeHumanGate);
 
   const [documentKind, setDocumentKind] = useState<DocumentKind>('tarjeta_circulacion');
   const [sourceDocumentName, setSourceDocumentName] = useState('');
@@ -264,7 +265,13 @@ export function QuoteDirectorDrawer({ onClose, onFocusAgent }: QuoteDirectorDraw
             </p>
           ) : (
             jobs.map((job) => (
-              <QuoteComparisonCard key={job.id} job={job} agents={agents} onFocusAgent={onFocusAgent} />
+              <QuoteComparisonCard
+                key={job.id}
+                job={job}
+                agents={agents}
+                onFocusAgent={onFocusAgent}
+                onResumeHumanGate={resumeBridgeHumanGate}
+              />
             ))
           )}
         </section>

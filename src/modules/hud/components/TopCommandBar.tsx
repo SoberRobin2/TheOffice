@@ -1,14 +1,18 @@
 import { CozyIcon } from '../../../shared/icons/CozyIcon';
 import type { ResolvedColorScheme } from '../../../shared/theme/color-scheme.service';
 import type { TeamOverviewMetrics } from '../../boss-desk/boss-desk.service';
+import type { BridgeConnectionStatus } from '../../bridge/bridge.types';
 import { OFFICE_BIOMES, type OfficeBiomeId } from '../../office-scene/biomes/biome.types';
 
 interface TopCommandBarProps {
   overview: TeamOverviewMetrics;
   resolvedScheme: ResolvedColorScheme;
   activeBiome: OfficeBiomeId;
+  bridgeStatus: BridgeConnectionStatus;
+  bridgeAxaMode: 'dry-run' | 'live' | null;
   isFocused: boolean;
   onToggleTheme: () => void;
+  onReconnectBridge: () => void;
   onFocusOverview: () => void;
   onFocusBossDesk: () => void;
   onOpenQuoteDrawer: () => void;
@@ -21,8 +25,11 @@ export function TopCommandBar({
   overview,
   resolvedScheme,
   activeBiome,
+  bridgeStatus,
+  bridgeAxaMode,
   isFocused,
   onToggleTheme,
+  onReconnectBridge,
   onFocusOverview,
   onFocusBossDesk,
   onOpenQuoteDrawer,
@@ -48,6 +55,36 @@ export function TopCommandBar({
             </p>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={onReconnectBridge}
+          title="Estado de conexion con TheOffice Bridge (127.0.0.1:4173)"
+          className="cozy-panel pointer-events-auto flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium hover:border-[var(--color-accent)]"
+          style={{
+            color:
+              bridgeStatus === 'connected' ? 'var(--color-sage)' : 'var(--color-ink-muted)',
+          }}
+        >
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{
+              backgroundColor:
+                bridgeStatus === 'connected'
+                  ? 'var(--color-sage)'
+                  : bridgeStatus === 'connecting'
+                    ? 'var(--color-amber)'
+                    : 'var(--color-ink-muted)',
+            }}
+          />
+          <span className="hidden md:inline">
+            {bridgeStatus === 'connected'
+              ? `Bridge AXA: Activo${bridgeAxaMode ? ` (${bridgeAxaMode})` : ''}`
+              : bridgeStatus === 'connecting'
+                ? 'Bridge...'
+                : 'Modo Local'}
+          </span>
+        </button>
 
         {overview.pendingApprovalsCount > 0 && (
           <button

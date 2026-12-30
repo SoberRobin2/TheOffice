@@ -13,6 +13,8 @@ import {
   getInsurerMeta,
   type InsurerCode,
 } from '../agents/agents.types';
+import type { BridgeQuoteResultMessage } from '../bridge/bridge.types';
+import { useBridgeStore } from '../bridge/bridge.store';
 import { useMissionsStore } from '../missions/missions.store';
 import {
   buildDryRunQuoteEstimate,
@@ -48,6 +50,12 @@ interface QuotesStoreState {
     job: QuoteJobRecord;
     missingInsurers: InsurerCode[];
   }>;
+  applyBridgeQuoteResult: (message: BridgeQuoteResultMessage) => Promise<void>;
+  resumeBridgeHumanGate: (
+    missionId: string,
+    decision: 'approved' | 'rejected',
+    feedback?: string,
+  ) => void;
   syncFromProtocolEvent: (event: AgentProtocolEvent) => Promise<void>;
 }
 
@@ -172,8 +180,10 @@ export const useQuotesStore = create<QuotesStoreState>((set, get) => ({
       message: `Recibi ${docLabel} (${input.sourceDocumentName || 'texto'}) para ${vehicleLabel}. Delegando a ${matched.map((a) => a.name).join(', ')}.`,
     });
 
-    // Despachar misiones en paralelo a cada subagente especializado
+    // Despachar misiones en paralelo (via Bridge para AXA cuando este conectado)
     const missionsStore = useMissionsStore.getState();
+    const bridgeState = useBridgeStore.getState();
+    const jobId = crypto.randomUUID();
     const launched = await Promise.all(
       matched.map(async (agent) => {
         const missionInput = buildSubAgentMissionInput(
@@ -182,6 +192,39 @@ export const useQuotesStore = create<QuotesStoreState>((set, get) => ({
           input.documentKind,
           input.requireSubAgentApproval ?? false,
         );
+        const useBridgeForAgent =
+          bridgeState.status === 'connected' &&
+          agent.insurerCode === 'axa' &&
+          bridgeState.workers.includes('axa');
+
+        if (useBridgeForAgent) {
+          const mission = await missionsStore.registerExternalMission(missionInput);
+          const sent = bridgeState.sendStartQuote({
+            jobId,
+            missionId: mission.id,
+            agentId: agent.id,
+            insurerCode: 'axa',
+            vehicle: { ...input.vehicle },
+          });
+          if (!sent) {
+            throw new Error('No se pudo enviar la cotizacion al Bridge AXA.');
+          }
+          const task: SubAgentQuoteTask = {
+            agentId: agent.id,
+            insurerCode: agent.insurerCode!,
+            missionId: mission.id,
+            status: 'quoting',
+            annualPremium: null,
+            monthlyPremium: null,
+            deductibleDamage: '',
+            deductibleTheft: '',
+            folio: '',
+            sourceLabel: 'Bridge AXA conectado...',
+            notes: '',
+          };
+          return task;
+        }
+
         const mission = await missionsStore.createAndLaunchMission(missionInput);
         const task: SubAgentQuoteTask = {
           agentId: agent.id,
@@ -201,7 +244,7 @@ export const useQuotesStore = create<QuotesStoreState>((set, get) => ({
     );
 
     const job: QuoteJobRecord = {
-      id: crypto.randomUUID(),
+      id: jobId,
       directorAgentId: director.id,
       documentKind: input.documentKind,
       sourceDocumentName: input.sourceDocumentName || 'Captura directa',
@@ -236,6 +279,42 @@ export const useQuotesStore = create<QuotesStoreState>((set, get) => ({
     return { job, missingInsurers };
   },
 
+  applyBridgeQuoteResult: async (message) => {
+    const job = get().jobs.find((item) => item.id === message.jobId);
+    if (!job) return;
+
+    const updatedSubQuotes = job.subQuotes.map((sq) => {
+      if (sq.missionId !== message.missionId) return sq;
+      return {
+        ...sq,
+        status: 'quoted' as const,
+        annualPremium: message.result.annualPremium,
+        monthlyPremium: message.result.monthlyPremium,
+        deductibleDamage: message.result.deductibleDamage,
+        deductibleTheft: message.result.deductibleTheft,
+        folio: message.result.folio,
+        sourceLabel: message.result.sourceLabel,
+        notes: message.result.notes,
+      };
+    });
+
+    const updatedJob: QuoteJobRecord = {
+      ...job,
+      status: deriveJobStatus(updatedSubQuotes),
+      subQuotes: updatedSubQuotes,
+      updatedAt: new Date().toISOString(),
+    };
+
+    set({
+      jobs: get().jobs.map((item) => (item.id === updatedJob.id ? updatedJob : item)),
+    });
+    await saveQuoteJob(updatedJob);
+  },
+
+  resumeBridgeHumanGate: (missionId, decision, feedback) => {
+    useBridgeStore.getState().sendResumeHumanGate(missionId, decision, feedback);
+  },
+
   syncFromProtocolEvent: async (event) => {
     const { jobs } = get();
     if (jobs.length === 0) return;
@@ -262,6 +341,10 @@ export const useQuotesStore = create<QuotesStoreState>((set, get) => ({
 
       if (event.type === 'mission.completed') {
         changed = true;
+        // No sobrescribir un resultado real recibido previamente desde TheOffice Bridge
+        if (sq.status === 'quoted' && sq.folio && !sq.sourceLabel.startsWith('Cotizando')) {
+          return sq;
+        }
         const estimate = buildDryRunQuoteEstimate(sq.insurerCode, currentJob.vehicle);
         return {
           ...sq,

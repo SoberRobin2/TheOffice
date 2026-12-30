@@ -1,0 +1,29 @@
+{
+  "portalUrl": "https://portal.axa.com.mx/MotorWorksites/MenuInicio.jsf?worksite=TU_WORKSITE&rvn=1",
+  "mode": "dry-run",
+  "browserChannel": "msedge",
+  "selectorsCalibrated": false,
+  "humanGateKeywords": [
+    "iniciar sesion",
+    "contrasena",
+    "password",
+    "captcha",
+    "recaptcha",
+    "verificacion",
+    "codigo de seguridad",
+    "autenticacion"
+  ],
+  "selectors": {
+    "autoQuoteMenuLink": "",
+    "postalCodeInput": "",
+    "brandSelect": "",
+    "modelSelect": "",
+    "yearSelect": "",
+    "versionSelect": "",
+    "coverageSelect": "",
+    "quoteSubmitButton": "",
+    "annualPremiumOutput": "",
+    "monthlyPremiumOutput": "",
+    "folioOutput": ""
+  }
+}
