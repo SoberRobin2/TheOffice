@@ -6,6 +6,7 @@ import { useAgentsStore } from '../../agents/agents.store';
 import { useBossDeskStore } from '../../boss-desk/boss-desk.store';
 import { localMissionRunner } from '../../missions/local-runner.service';
 import { useMissionsStore } from '../../missions/missions.store';
+import { useQuotesStore } from '../../quotes/quotes.store';
 
 interface BackupModalProps {
   open: boolean;
@@ -19,6 +20,7 @@ export function BackupModal({ open, onClose }: BackupModalProps) {
   const reloadAgents = useAgentsStore((state) => state.reloadFromDb);
   const hydrateMissions = useMissionsStore((state) => state.hydrate);
   const hydrateBossDesk = useBossDeskStore((state) => state.hydrate);
+  const hydrateQuotes = useQuotesStore((state) => state.hydrate);
 
   const handleExport = async () => {
     setFeedback(null);
@@ -54,7 +56,7 @@ export function BackupModal({ open, onClose }: BackupModalProps) {
       localMissionRunner.cancelAll();
       const restored = await importOfficeBackup(rawText);
       await reloadAgents();
-      await Promise.all([hydrateMissions(), hydrateBossDesk()]);
+      await Promise.all([hydrateMissions(), hydrateBossDesk(), hydrateQuotes()]);
       setFeedback({
         kind: 'ok',
         text: `Oficina restaurada (${restored.data.agents.length} agentes, ${restored.data.missions.length} misiones).`,

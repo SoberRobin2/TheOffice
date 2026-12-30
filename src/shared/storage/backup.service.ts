@@ -9,6 +9,7 @@ import {
   type BossNoteRecord,
   type BossTaskRecord,
   type MissionRecord,
+  type QuoteJobRecord,
   type TheOfficeDatabase,
 } from './db';
 
@@ -22,6 +23,7 @@ export interface OfficeBackupData {
   agentLogs: AgentLogRecord[];
   bossTasks: BossTaskRecord[];
   bossNotes: BossNoteRecord[];
+  quoteJobs?: QuoteJobRecord[];
 }
 
 export interface OfficeBackupPayload {
@@ -119,6 +121,10 @@ export function parseAndValidateBackup(rawJson: string): OfficeBackupPayload {
   const agentLogs = validateArrayField<AgentLogRecord>(parsed.data.agentLogs, 'agentLogs');
   const bossTasks = validateArrayField<BossTaskRecord>(parsed.data.bossTasks, 'bossTasks');
   const bossNotes = validateArrayField<BossNoteRecord>(parsed.data.bossNotes, 'bossNotes');
+  const quoteJobs =
+    parsed.data.quoteJobs === undefined
+      ? []
+      : validateArrayField<QuoteJobRecord>(parsed.data.quoteJobs, 'quoteJobs');
 
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -131,6 +137,7 @@ export function parseAndValidateBackup(rawJson: string): OfficeBackupPayload {
       agentLogs,
       bossTasks,
       bossNotes,
+      quoteJobs,
     },
   };
 }
@@ -140,16 +147,17 @@ export async function exportOfficeBackup(
 ): Promise<OfficeBackupPayload> {
   const data = await db.transaction(
     'r',
-    [db.agents, db.missions, db.agentLogs, db.bossTasks, db.bossNotes],
+    [db.agents, db.missions, db.agentLogs, db.bossTasks, db.bossNotes, db.quoteJobs],
     async () => {
-      const [agents, missions, agentLogs, bossTasks, bossNotes] = await Promise.all([
+      const [agents, missions, agentLogs, bossTasks, bossNotes, quoteJobs] = await Promise.all([
         db.agents.toArray(),
         db.missions.toArray(),
         db.agentLogs.toArray(),
         db.bossTasks.toArray(),
         db.bossNotes.toArray(),
+        db.quoteJobs.toArray(),
       ]);
-      return { agents, missions, agentLogs, bossTasks, bossNotes };
+      return { agents, missions, agentLogs, bossTasks, bossNotes, quoteJobs };
     },
   );
 
@@ -167,10 +175,11 @@ export async function importOfficeBackup(
 ): Promise<OfficeBackupPayload> {
   // Valida completamente antes de tocar la base actual (fail-fast atomico)
   const payload = parseAndValidateBackup(rawJson);
+  const quoteJobs = payload.data.quoteJobs ?? [];
 
   await db.transaction(
     'rw',
-    [db.agents, db.missions, db.agentLogs, db.bossTasks, db.bossNotes],
+    [db.agents, db.missions, db.agentLogs, db.bossTasks, db.bossNotes, db.quoteJobs],
     async () => {
       await Promise.all([
         db.agents.clear(),
@@ -178,6 +187,7 @@ export async function importOfficeBackup(
         db.agentLogs.clear(),
         db.bossTasks.clear(),
         db.bossNotes.clear(),
+        db.quoteJobs.clear(),
       ]);
 
       await Promise.all([
@@ -194,6 +204,7 @@ export async function importOfficeBackup(
         payload.data.bossNotes.length > 0
           ? db.bossNotes.bulkPut(payload.data.bossNotes)
           : Promise.resolve(),
+        quoteJobs.length > 0 ? db.quoteJobs.bulkPut(quoteJobs) : Promise.resolve(),
       ]);
     },
   );

@@ -5,6 +5,13 @@ import type {
   AgentStatus,
   OfficeZone,
 } from '../../modules/agent-protocol/agent-event.types';
+import type { AgentKind, InsurerCode } from '../../modules/agents/agents.types';
+import type {
+  DocumentKind,
+  QuoteJobStatus,
+  SubAgentQuoteTask,
+  VehicleIntakeData,
+} from '../../modules/quotes/quotes.types';
 
 export interface AgentRecord {
   id: string;
@@ -14,6 +21,8 @@ export interface AgentRecord {
   specialty: string;
   accentColor: string;
   sourceMode: AgentSourceMode;
+  agentKind?: AgentKind;
+  insurerCode?: InsurerCode | null;
   status: AgentStatus;
   currentZone: OfficeZone;
   currentMissionId: string | null;
@@ -79,12 +88,26 @@ export interface BossNoteRecord {
   updatedAt: string;
 }
 
+export interface QuoteJobRecord {
+  id: string;
+  directorAgentId: string;
+  documentKind: DocumentKind;
+  sourceDocumentName: string;
+  rawExtractedText: string;
+  vehicle: VehicleIntakeData;
+  status: QuoteJobStatus;
+  subQuotes: SubAgentQuoteTask[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export class TheOfficeDatabase extends Dexie {
   agents!: EntityTable<AgentRecord, 'id'>;
   missions!: EntityTable<MissionRecord, 'id'>;
   agentLogs!: EntityTable<AgentLogRecord, 'id'>;
   bossTasks!: EntityTable<BossTaskRecord, 'id'>;
   bossNotes!: EntityTable<BossNoteRecord, 'id'>;
+  quoteJobs!: EntityTable<QuoteJobRecord, 'id'>;
 
   constructor(databaseName = 'theoffice-db') {
     super(databaseName);
@@ -94,6 +117,14 @@ export class TheOfficeDatabase extends Dexie {
       agentLogs: 'id, agentId, missionId, timestamp',
       bossTasks: 'id, completed, priority, updatedAt',
       bossNotes: 'id, pinned, updatedAt',
+    });
+    this.version(2).stores({
+      agents: 'id, slotIndex, status, updatedAt',
+      missions: 'id, assignedAgentId, status, updatedAt',
+      agentLogs: 'id, agentId, missionId, timestamp',
+      bossTasks: 'id, completed, priority, updatedAt',
+      bossNotes: 'id, pinned, updatedAt',
+      quoteJobs: 'id, directorAgentId, status, updatedAt',
     });
   }
 }

@@ -11,6 +11,7 @@ interface TopCommandBarProps {
   onToggleTheme: () => void;
   onFocusOverview: () => void;
   onFocusBossDesk: () => void;
+  onOpenQuoteDrawer: () => void;
   onOpenHireModal: () => void;
   onOpenBackupModal: () => void;
   onOpenSettingsModal: () => void;
@@ -24,6 +25,7 @@ export function TopCommandBar({
   onToggleTheme,
   onFocusOverview,
   onFocusBossDesk,
+  onOpenQuoteDrawer,
   onOpenHireModal,
   onOpenBackupModal,
   onOpenSettingsModal,
@@ -70,6 +72,17 @@ export function TopCommandBar({
             <span className="hidden sm:inline">Vista general</span>
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={onOpenQuoteDrawer}
+          aria-label="Abrir oficina de cotizaciones"
+          className="cozy-panel flex cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-medium hover:border-[var(--color-accent)]"
+        >
+          <CozyIcon name="fileText" size={15} />
+          <span className="hidden sm:inline">Cotizaciones</span>
+          <kbd className="hidden rounded bg-black/10 px-1 text-[10px] md:inline">Q</kbd>
+        </button>
 
         {overview.availableSlots > 0 && (
           <button

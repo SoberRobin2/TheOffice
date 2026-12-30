@@ -3,7 +3,13 @@ import { CozyIcon } from '../../../shared/icons/CozyIcon';
 import type { AgentRecord } from '../../../shared/storage/db';
 import { CozyModalDialog } from '../../../shared/ui/CozyModalDialog';
 import { useAgentsStore } from '../agents.store';
-import { AGENT_COZY_PALETTE } from '../agents.types';
+import {
+  AGENT_COZY_PALETTE,
+  INSURER_CATALOG,
+  getInsurerMeta,
+  type AgentKind,
+  type InsurerCode,
+} from '../agents.types';
 
 interface HireAgentModalProps {
   open: boolean;
@@ -27,6 +33,8 @@ export function HireAgentModal({
   const [role, setRole] = useState('');
   const [specialty, setSpecialty] = useState('');
   const [accentColor, setAccentColor] = useState<string>(AGENT_COZY_PALETTE[0].hex);
+  const [agentKind, setAgentKind] = useState<AgentKind>('general');
+  const [insurerCode, setInsurerCode] = useState<InsurerCode>('axa');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -38,14 +46,47 @@ export function HireAgentModal({
       setRole(editingAgent.role);
       setSpecialty(editingAgent.specialty);
       setAccentColor(editingAgent.accentColor);
+      setAgentKind(editingAgent.agentKind ?? 'general');
+      setInsurerCode(editingAgent.insurerCode ?? 'axa');
     } else {
       setName('');
       setRole('');
       setSpecialty('');
+      setAgentKind('general');
+      setInsurerCode('axa');
       const colorIdx = (preferredSlotIndex ?? 0) % AGENT_COZY_PALETTE.length;
       setAccentColor(AGENT_COZY_PALETTE[colorIdx]!.hex);
     }
   }, [open, editingAgent, preferredSlotIndex]);
+
+  const handleKindChange = (nextKind: AgentKind) => {
+    setAgentKind(nextKind);
+    if (nextKind === 'quote_director') {
+      if (!name.trim()) setName('Director');
+      if (!role.trim()) setRole('Director de Cotizaciones');
+      if (!specialty.trim()) {
+        setSpecialty('Recibe tarjeta de circulación/factura, valida datos y delega a especialistas');
+      }
+      setAccentColor('#D48A29');
+    } else if (nextKind === 'insurer_specialist') {
+      const meta = getInsurerMeta(insurerCode);
+      if (!name.trim()) setName(`${meta.label} Bot`);
+      if (!role.trim()) setRole(`Cotizador ${meta.label} Autos`);
+      if (!specialty.trim()) setSpecialty(meta.defaultSpecialty);
+      setAccentColor(meta.accentColor);
+    }
+  };
+
+  const handleInsurerChange = (nextInsurer: InsurerCode) => {
+    setInsurerCode(nextInsurer);
+    const meta = getInsurerMeta(nextInsurer);
+    setAccentColor(meta.accentColor);
+    if (!editingAgent) {
+      setName(`${meta.label} Bot`);
+      setRole(`Cotizador ${meta.label} Autos`);
+      setSpecialty(meta.defaultSpecialty);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -53,8 +94,16 @@ export function HireAgentModal({
     setSubmitting(true);
 
     try {
+      const resolvedInsurer = agentKind === 'insurer_specialist' ? insurerCode : null;
       const saved = editingAgent
-        ? await updateAgent(editingAgent.id, { name, role, specialty, accentColor })
+        ? await updateAgent(editingAgent.id, {
+            name,
+            role,
+            specialty,
+            accentColor,
+            agentKind,
+            insurerCode: resolvedInsurer,
+          })
         : await hireAgent({
             name,
             role,
@@ -62,6 +111,8 @@ export function HireAgentModal({
             accentColor,
             preferredSlotIndex,
             sourceMode: 'local',
+            agentKind,
+            insurerCode: resolvedInsurer,
           });
       onSaved?.(saved);
       onClose();
@@ -86,6 +137,42 @@ export function HireAgentModal({
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label htmlFor="agent-kind" className="mb-1 block text-xs font-medium">
+            Tipo de puesto
+          </label>
+          <select
+            id="agent-kind"
+            value={agentKind}
+            onChange={(event) => handleKindChange(event.target.value as AgentKind)}
+            className="cozy-input"
+          >
+            <option value="general">General</option>
+            <option value="quote_director">Director de Cotizaciones</option>
+            <option value="insurer_specialist">Subagente Especializado</option>
+          </select>
+        </div>
+
+        {agentKind === 'insurer_specialist' && (
+          <div>
+            <label htmlFor="agent-insurer" className="mb-1 block text-xs font-medium">
+              Aseguradora especializada
+            </label>
+            <select
+              id="agent-insurer"
+              value={insurerCode}
+              onChange={(event) => handleInsurerChange(event.target.value as InsurerCode)}
+              className="cozy-input"
+            >
+              {INSURER_CATALOG.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <div>
           <label htmlFor="agent-name" className="mb-1 block text-xs font-medium">
             Nombre del agente

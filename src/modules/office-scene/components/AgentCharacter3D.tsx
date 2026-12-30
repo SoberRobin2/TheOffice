@@ -256,6 +256,43 @@ export function AgentCharacter3D({ agent }: AgentCharacter3DProps) {
         </RoundedBox>
       </group>
 
+      {/* Emblema visual de jerarquia (Director de Cotizaciones / Subagente Especializado) */}
+      {agent.agentKind === 'quote_director' && (
+        <group position={[0, 1.4, 0]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <torusGeometry args={[0.12, 0.028, 8, 18]} />
+            <meshStandardMaterial
+              color="#EAB308"
+              emissive="#D48A29"
+              emissiveIntensity={0.45}
+              metalness={0.5}
+              roughness={0.28}
+            />
+          </mesh>
+          <mesh position={[0, 0.055, 0]} castShadow>
+            <octahedronGeometry args={[0.06, 0]} />
+            <meshStandardMaterial
+              color="#FACC15"
+              emissive="#D48A29"
+              emissiveIntensity={0.55}
+              metalness={0.55}
+              roughness={0.25}
+            />
+          </mesh>
+        </group>
+      )}
+      {agent.agentKind === 'insurer_specialist' && (
+        <mesh position={[0.11, 0.78, 0.145]} castShadow>
+          <cylinderGeometry args={[0.045, 0.045, 0.02, 12]} />
+          <meshStandardMaterial
+            color="#FFF9F0"
+            emissive={agent.accentColor}
+            emissiveIntensity={0.35}
+            roughness={0.3}
+          />
+        </mesh>
+      )}
+
       {/* Taza de cafe en la mano cuando descansa en la Zona de Cafe */}
       {agent.status === 'idle' && agent.currentZone === 'coffee_lounge' && (
         <mesh position={[0.31, 0.62, 0.14]} castShadow>

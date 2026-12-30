@@ -13,6 +13,8 @@ import { MissionBoardDrawer } from '../modules/missions/components/MissionBoardD
 import { useMissionsStore } from '../modules/missions/missions.store';
 import { OfficeCanvas3D } from '../modules/office-scene/components/OfficeCanvas3D';
 import { useSceneStore } from '../modules/office-scene/scene.store';
+import { QuoteDirectorDrawer } from '../modules/quotes/components/QuoteDirectorDrawer';
+import { useQuotesStore } from '../modules/quotes/quotes.store';
 import type { AgentRecord } from '../shared/storage/db';
 import { useColorScheme } from '../shared/theme/useColorScheme';
 import { WebGLErrorBoundary } from './WebGLErrorBoundary';
@@ -29,6 +31,7 @@ export function App() {
   const hydrateAgents = useAgentsStore((state) => state.hydrate);
   const hydrateMissions = useMissionsStore((state) => state.hydrate);
   const hydrateBossDesk = useBossDeskStore((state) => state.hydrate);
+  const hydrateQuotes = useQuotesStore((state) => state.hydrate);
 
   const agents = useAgentsStore((state) => state.agents);
   const missions = useMissionsStore((state) => state.missions);
@@ -49,15 +52,23 @@ export function App() {
   const [editingAgent, setEditingAgent] = useState<AgentRecord | null>(null);
   const [backupModalOpen, setBackupModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [quoteDrawerOpen, setQuoteDrawerOpen] = useState(false);
   const [missionPreselectedAgentId, setMissionPreselectedAgentId] = useState<string | null>(null);
 
   useEffect(() => {
     const boot = async () => {
       await hydrateAgents();
-      await Promise.all([hydrateMissions(), hydrateBossDesk()]);
+      await Promise.all([hydrateMissions(), hydrateBossDesk(), hydrateQuotes()]);
     };
     void boot();
-  }, [hydrateAgents, hydrateMissions, hydrateBossDesk]);
+  }, [hydrateAgents, hydrateMissions, hydrateBossDesk, hydrateQuotes]);
+
+  // Cierra el drawer de cotizaciones cuando el Jefe enfoca otra estacion o agente
+  useEffect(() => {
+    if (activeTarget.type !== 'overview') {
+      setQuoteDrawerOpen(false);
+    }
+  }, [activeTarget]);
 
   // Abre el modal de contratacion cuando se hace clic en un puesto libre 3D
   useEffect(() => {
@@ -78,7 +89,11 @@ export function App() {
 
       const key = event.key.toLowerCase();
       if (key === 'escape') {
+        setQuoteDrawerOpen(false);
         focusOverview();
+      } else if (key === 'q') {
+        focusOverview();
+        setQuoteDrawerOpen((prev) => !prev);
       } else if (key === 'h') {
         focusBossDesk();
       } else if (key === 'm') {
@@ -146,17 +161,37 @@ export function App() {
         overview={overview}
         resolvedScheme={resolved}
         activeBiome={activeBiome}
-        isFocused={activeTarget.type !== 'overview'}
+        isFocused={activeTarget.type !== 'overview' || quoteDrawerOpen}
         onToggleTheme={toggle}
-        onFocusOverview={focusOverview}
-        onFocusBossDesk={focusBossDesk}
+        onFocusOverview={() => {
+          setQuoteDrawerOpen(false);
+          focusOverview();
+        }}
+        onFocusBossDesk={() => {
+          setQuoteDrawerOpen(false);
+          focusBossDesk();
+        }}
+        onOpenQuoteDrawer={() => {
+          focusOverview();
+          setQuoteDrawerOpen((prev) => !prev);
+        }}
         onOpenHireModal={() => openFreshHireModal()}
         onOpenBackupModal={() => setBackupModalOpen(true)}
         onOpenSettingsModal={() => setSettingsModalOpen(true)}
       />
 
       {/* Drawers laterales no-modales: mantienen la escena 3D viva e interactiva */}
-      {activeTarget.type === 'boss_desk' && (
+      {quoteDrawerOpen && (
+        <QuoteDirectorDrawer
+          onClose={() => setQuoteDrawerOpen(false)}
+          onFocusAgent={(agentId, slotIndex) => {
+            setQuoteDrawerOpen(false);
+            focusAgent(agentId, slotIndex);
+          }}
+        />
+      )}
+
+      {!quoteDrawerOpen && activeTarget.type === 'boss_desk' && (
         <BossDeskDrawer
           onClose={focusOverview}
           onOpenMissionBoard={() => {
@@ -167,7 +202,7 @@ export function App() {
         />
       )}
 
-      {activeTarget.type === 'mission_wall' && (
+      {!quoteDrawerOpen && activeTarget.type === 'mission_wall' && (
         <MissionBoardDrawer
           preselectedAgentId={missionPreselectedAgentId}
           onClose={focusOverview}
@@ -175,7 +210,7 @@ export function App() {
         />
       )}
 
-      {inspectedAgent && (
+      {!quoteDrawerOpen && inspectedAgent && (
         <AgentInspectorDrawer
           agent={inspectedAgent}
           onClose={focusOverview}

@@ -49,23 +49,71 @@ describe('backup.service', () => {
       updatedAt: '2026-12-09T12:00:00.000Z',
     });
 
+    await db.quoteJobs.put({
+      id: 'quote-1',
+      directorAgentId: 'dir-1',
+      documentKind: 'tarjeta_circulacion',
+      sourceDocumentName: 'tarjeta.jpg',
+      rawExtractedText: 'NISSAN VERSA 2022',
+      vehicle: {
+        brand: 'NISSAN',
+        model: 'VERSA',
+        year: 2022,
+        version: 'Advance',
+        vin: '3N1CN8AE1NL801234',
+        plates: 'ABC-123-D',
+        postalCode: '06700',
+        usage: 'particular',
+        coverage: 'amplia',
+        paymentFrequency: 'anual',
+        ownerName: 'Juan Perez',
+        notes: '',
+      },
+      status: 'completed',
+      subQuotes: [],
+      createdAt: '2026-12-30T12:00:00.000Z',
+      updatedAt: '2026-12-30T12:00:00.000Z',
+    });
+
     const exported = await exportOfficeBackup(db);
     expect(exported.appName).toBe(BACKUP_APP_NAME);
     expect(exported.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
     expect(exported.data.agents).toHaveLength(1);
     expect(exported.data.bossTasks).toHaveLength(1);
+    expect(exported.data.quoteJobs).toHaveLength(1);
 
     const restoredDb = createOfficeDatabase(`theoffice-restore-${crypto.randomUUID()}`);
     try {
       await importOfficeBackup(JSON.stringify(exported), restoredDb);
       const restoredAgents = await restoredDb.agents.toArray();
       const restoredTasks = await restoredDb.bossTasks.toArray();
+      const restoredQuotes = await restoredDb.quoteJobs.toArray();
       expect(restoredAgents).toEqual([agent]);
       expect(restoredTasks).toHaveLength(1);
       expect(restoredTasks[0]?.title).toBe('Revisar entrega de Atlas');
+      expect(restoredQuotes).toHaveLength(1);
+      expect(restoredQuotes[0]?.vehicle.model).toBe('VERSA');
     } finally {
       await restoredDb.delete();
     }
+  });
+
+  it('mantiene compatibilidad con respaldos v1 que no incluyen quoteJobs', () => {
+    const legacyV1Payload = JSON.stringify({
+      schemaVersion: BACKUP_SCHEMA_VERSION,
+      appName: BACKUP_APP_NAME,
+      exportedAt: '2026-12-09T12:00:00.000Z',
+      data: {
+        agents: [createSampleAgent()],
+        missions: [],
+        agentLogs: [],
+        bossTasks: [],
+        bossNotes: [],
+      },
+    });
+
+    const parsed = parseAndValidateBackup(legacyV1Payload);
+    expect(parsed.data.quoteJobs).toEqual([]);
   });
 
   it('rechaza payloads corruptos sin borrar los datos existentes', async () => {

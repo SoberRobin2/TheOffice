@@ -115,4 +115,47 @@ describe('agents.service', () => {
     expect(idle.currentZone).toBe('coffee_lounge');
     expect(idle.currentMissionId).toBeNull();
   });
+
+  it('garantiza un unico Director de Cotizaciones y exige aseguradora para subagentes', () => {
+    const director = createAgentEntity([], {
+      name: 'Director',
+      role: 'Director de Cotizaciones',
+      specialty: 'Recepcion y delegacion',
+      accentColor: '#D48A29',
+      agentKind: 'quote_director',
+    });
+    expect(director.agentKind).toBe('quote_director');
+    expect(director.insurerCode).toBeNull();
+
+    expect(() =>
+      createAgentEntity([director], {
+        name: 'Otro Director',
+        role: 'Director de Cotizaciones',
+        specialty: 'Duplicado',
+        accentColor: '#D48A29',
+        agentKind: 'quote_director',
+      }),
+    ).toThrow(/Ya existe un Director/i);
+
+    expect(() =>
+      createAgentEntity([director], {
+        name: 'Cotizador sin marca',
+        role: 'Especialista',
+        specialty: 'Autos',
+        accentColor: '#3B62B8',
+        agentKind: 'insurer_specialist',
+      }),
+    ).toThrow(/aseguradora/i);
+
+    const axa = createAgentEntity([director], {
+      name: 'AXA Bot',
+      role: 'Cotizador AXA',
+      specialty: 'Autos AXA',
+      accentColor: '#3B62B8',
+      agentKind: 'insurer_specialist',
+      insurerCode: 'axa',
+    });
+    expect(axa.agentKind).toBe('insurer_specialist');
+    expect(axa.insurerCode).toBe('axa');
+  });
 });

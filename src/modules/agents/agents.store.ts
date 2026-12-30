@@ -51,7 +51,7 @@ export const useAgentsStore = create<AgentsStoreState>((set, get) => ({
     if (!existing) {
       throw new Error(`No se encontro el agente con id "${agentId}".`);
     }
-    const updated = updateAgentEntity(existing, patch);
+    const updated = updateAgentEntity(existing, patch, undefined, get().agents);
     await saveAgent(updated);
     set({
       agents: get().agents.map((item) => (item.id === agentId ? updated : item)),

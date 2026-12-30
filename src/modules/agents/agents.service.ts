@@ -1,6 +1,12 @@
 import type { AgentRecord } from '../../shared/storage/db';
 import type { AgentStatus, OfficeZone } from '../agent-protocol/agent-event.types';
-import { MAX_AGENTS, type HireAgentInput, type UpdateAgentInput } from './agents.types';
+import {
+  MAX_AGENTS,
+  type AgentKind,
+  type HireAgentInput,
+  type InsurerCode,
+  type UpdateAgentInput,
+} from './agents.types';
 
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -78,6 +84,21 @@ export function createAgentEntity(
     slotIndex = findNextAvailableSlot(existingAgents);
   }
 
+  const agentKind: AgentKind = input.agentKind ?? 'general';
+  const insurerCode: InsurerCode | null =
+    agentKind === 'insurer_specialist' ? (input.insurerCode ?? null) : null;
+
+  if (
+    agentKind === 'quote_director' &&
+    existingAgents.some((agent) => agent.agentKind === 'quote_director')
+  ) {
+    throw new Error('Ya existe un Director de Cotizaciones en la oficina.');
+  }
+
+  if (agentKind === 'insurer_specialist' && !insurerCode) {
+    throw new Error('Selecciona una aseguradora para el subagente especializado.');
+  }
+
   if (slotIndex === null) {
     throw new Error('No quedan escritorios libres en la oficina.');
   }
@@ -90,6 +111,8 @@ export function createAgentEntity(
     specialty,
     accentColor,
     sourceMode: input.sourceMode ?? 'local',
+    agentKind,
+    insurerCode,
     status: 'idle',
     currentZone: 'coffee_lounge',
     currentMissionId: null,
@@ -102,7 +125,27 @@ export function updateAgentEntity(
   agent: AgentRecord,
   patch: UpdateAgentInput,
   nowIso: string = new Date().toISOString(),
+  existingAgents: readonly AgentRecord[] = [],
 ): AgentRecord {
+  const nextKind: AgentKind = patch.agentKind ?? agent.agentKind ?? 'general';
+  const nextInsurerCode: InsurerCode | null =
+    nextKind === 'insurer_specialist'
+      ? patch.insurerCode !== undefined
+        ? patch.insurerCode
+        : (agent.insurerCode ?? null)
+      : null;
+
+  if (
+    nextKind === 'quote_director' &&
+    existingAgents.some((item) => item.id !== agent.id && item.agentKind === 'quote_director')
+  ) {
+    throw new Error('Ya existe un Director de Cotizaciones en la oficina.');
+  }
+
+  if (nextKind === 'insurer_specialist' && !nextInsurerCode) {
+    throw new Error('Selecciona una aseguradora para el subagente especializado.');
+  }
+
   return {
     ...agent,
     name: patch.name !== undefined ? normalizeRequiredText(patch.name, 'nombre') : agent.name,
@@ -111,6 +154,8 @@ export function updateAgentEntity(
     accentColor:
       patch.accentColor !== undefined ? assertHexColor(patch.accentColor) : agent.accentColor,
     sourceMode: patch.sourceMode ?? agent.sourceMode,
+    agentKind: nextKind,
+    insurerCode: nextInsurerCode,
     updatedAt: nowIso,
   };
 }
